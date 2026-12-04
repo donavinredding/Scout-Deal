@@ -111,6 +111,10 @@ main{max-width:72rem}
 .photo-toggle input{width:1.1rem;height:1.1rem;margin:0;flex:none}
 #photo-preview{display:block;width:100%;max-width:180px;height:130px;object-fit:contain;border:1px solid #aab4c6;border-radius:8px;background:#adb9ca}
 #photo-text{margin:.3rem 0}
+/* PHOTO_STRENGTH: touch/keyboard slider and live preview */
+#photo-strength-box label{display:flex;justify-content:space-between;gap:.5rem}
+#photo-strength{display:block;width:100%;height:44px;padding:0;margin:0;accent-color:var(--accent,#456bd5)}
+#photo-strength-help{margin:0}
 </style>
 </head>
 <body>
@@ -204,6 +208,11 @@ main{max-width:72rem}
 <label for="edit-file">Upload photo</label><input type="file" id="edit-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
 <label for="edit-image">Or paste a photo URL<input type="url" id="edit-image" maxlength="2048" placeholder="https://…"></label>
 <label class="photo-toggle"><input type="checkbox" id="photo-remove-bg" checked> Remove white background</label>
+<div id="photo-strength-box" hidden>
+  <label for="photo-strength">Removal strength <output id="photo-strength-value" for="photo-strength">50%</output></label>
+  <input type="range" id="photo-strength" min="0" max="100" step="1" value="50" aria-describedby="photo-strength-help">
+  <p id="photo-strength-help" class="help">0 keeps the source photo. Higher settings remove more of the light edge.</p>
+</div>
 <div id="photo-state" hidden>
   <img id="photo-preview" alt="Photo preview" referrerpolicy="no-referrer">
   <p id="photo-text" class="help" role="status"></p>
@@ -312,7 +321,10 @@ const everything=()=>[...Object.values(base),...Object.values(custom)];
 function normalize(r,hasBranch){
  if(!r||typeof r!=='object'||!text(r.id,180)||!text(r.name,140)||!hasBranch(r.store))return null;
  const unit=Object.hasOwn(units,r.unit)?r.unit:'oz';
- return {id:text(r.id,180),store:r.store,name:text(r.name,140),tags:cleanTags(r.tags),category:priceCategory(r.category),price:num(r.price,0,99999),size:num(r.size,.001,999999),unit,link:url(r.link),image:safeImage(r.image),shipping:r.shipping===true,checked:stamp(r.checked)};
+ const image=safeImage(r.image), source=safeImage(r.photoSource);
+ const adjustable=image.startsWith('data:')&&source&&source!==image&&(source.startsWith('https:')||source.length<=55000);
+ const photoMeta=adjustable?{photoSource:source,photoStrength:r.photoStrength==null?50:Math.round(num(r.photoStrength,1,100)??50)}:{};
+ return {id:text(r.id,180),store:r.store,name:text(r.name,140),tags:cleanTags(r.tags),category:priceCategory(r.category),price:num(r.price,0,99999),size:num(r.size,.001,999999),unit,link:url(r.link),image,...photoMeta,shipping:r.shipping===true,checked:stamp(r.checked)};
 }
 function metric(r){const [unit,factor]=units[r.unit];return {unit,value:r.price!==null&&r.size!==null?r.price/(r.size*factor):null};}
 function selectRows(data,filters){
@@ -661,6 +673,7 @@ function clearPhotoJob(){
  photoJob++;
  $('price-save').disabled=false;
  $('photo-remove-bg').disabled=false;
+ $('photo-strength').disabled=false;
 }
 function photoImage(src,remote=false){
  return new Promise((resolve,reject)=>{
@@ -687,7 +700,11 @@ function photoData(c){
  }
  return '';
 }
-function removeEdgeWhite(c){
+function removeEdgeWhite(c,strength=50){
+ if(!strength)return '';
+ const light=Math.round(strength<=50?254-9*strength/50:245-14*(strength-50)/50);
+ const neutral=Math.round(strength<=50?4+6*strength/50:10+6*(strength-50)/50);
+ const solid=Math.min(255,light+6);
  const w=c.width,h=c.height,n=w*h,ctx=c.getContext('2d'),frame=ctx.getImageData(0,0,w,h),a=frame.data;
  const seen=new Uint8Array(n),q=new Uint32Array(n);
  let first=0,last=0,removed=0;
@@ -695,13 +712,13 @@ function removeEdgeWhite(c){
   if(seen[k])return;
   seen[k]=1;
   const i=k*4,r=a[i],g=a[i+1],b=a[i+2],lo=Math.min(r,g,b),hi=Math.max(r,g,b);
-  if(a[i+3]<=12||(lo>=245&&hi-lo<=10))q[last++]=k;
+  if(a[i+3]<=12||(lo>=light&&hi-lo<=neutral))q[last++]=k;
  };
  for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}
  for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
  while(first<last){
   const k=q[first++],x=k%w,i=k*4,lo=Math.min(a[i],a[i+1],a[i+2]);
-  if(a[i+3]>12){a[i+3]=Math.round(a[i+3]*Math.max(0,(251-lo)/7));removed++;}
+  if(a[i+3]>12){a[i+3]=Math.round(a[i+3]*Math.max(0,(solid-lo)/(solid-light+1)));removed++;}
   if(x>0)add(k-1);if(x+1<w)add(k+1);if(k>=w)add(k-w);if(k<n-w)add(k+w);
  }
  if(removed<Math.max(3,n*.01)||removed>n*.9)return '';
@@ -712,18 +729,23 @@ function showChosenPhoto(delay=0){
  if(!draft)return;
  clearPhotoJob();
  const d=draft, original=d.original, ticket=photoJob;
+ const strength=$('photo-strength').valueAsNumber;
+ $('photo-strength-value').textContent=strength+'%';
+ $('photo-strength-box').hidden=!original||!$('photo-remove-bg').checked;
  $('photo-clean-existing').hidden=!d.isSaved||!original;
  if(!original){setPhoto('');return;}
- if(!$('photo-remove-bg').checked||(!d.changed&&!d.trySaved)){setPhoto(original);return;}
- if(d.cut){setPhoto(d.cut,'Background removed. Uncheck to see the original.');return;}
+ if(!$('photo-remove-bg').checked||!strength){setPhoto(original,strength?'Original photo preview':'Removal off at 0%.');return;}
+ if(!d.changed&&!d.trySaved&&!d.cut){setPhoto(original);return;}
+ if(d.cut&&d.cutStrength===strength){setPhoto(d.cut,'Background removed. Uncheck to see the original.');return;}
  $('price-save').disabled=true;
- setPhoto(original,'Checking for a white background…');
+ setPhoto(d.photo||original,'Updating the preview…');
  photoTimer=setTimeout(async()=>{
   try{
    const remote=original.startsWith('https:');
-   const c=photoCanvas(await photoImage(original,remote));
+   const decoded=d.decoded||await photoImage(original,remote);
    if(ticket!==photoJob||draft!==d)return;
-   d.cut=removeEdgeWhite(c);
+   d.decoded=decoded;
+   d.cut=removeEdgeWhite(photoCanvas(decoded),strength);d.cutStrength=strength;
    if(d.cut)setPhoto(d.cut,'Background removed. Uncheck to see the original.');
    else setPhoto(original,'No clear white background removed. Keeping the original.');
   }catch{
@@ -736,19 +758,19 @@ function showChosenPhoto(delay=0){
 }
 function setLinkedPhoto(src,delay=0){
  if(!draft)return;
- Object.assign(draft,{original:src,cut:'',changed:true,isSaved:false,trySaved:false});
+ Object.assign(draft,{original:src,cut:'',cutStrength:null,decoded:null,changed:true,isSaved:false,trySaved:false});
  showChosenPhoto(delay);
 }
 function formError(s){$('edit-error').textContent=s;$('edit-error').hidden=!s;}
 function editor(r){
- clearPhotoJob();draft={existing:r||null,photo:'',original:r?.image||'',cut:'',changed:false,isSaved:!!r?.image,trySaved:false};$('entry-details').open=false;$('price-form').reset();formError('');
+ clearPhotoJob();draft={existing:r||null,photo:'',original:r?.photoSource||r?.image||'',cut:r?.photoSource?r.image:'',cutStrength:r?.photoStrength??50,decoded:null,changed:false,isSaved:!!r?.image,trySaved:false};$('entry-details').open=false;$('price-form').reset();$('photo-strength').value=r?.photoStrength??50;formError('');
  const stores=activeStores(), picked=stores.find(b=>on.has(b.id))||stores[0];
  options($('edit-store'),everything(),r?.store||picked.id);
  $('editor-title').textContent=r?'Edit saved price':'Add a price';
  $('edit-category').replaceChildren(...priceCategories.map(c=>new Option(c,c)));$('edit-category').value=priceCategory(r?.category);
  $('edit-name').value=r?.name||$('query').value.trim();$('edit-tags').value=(r?.tags||[]).join(', ');$('edit-name').dataset.pristine=r?'':'1';
  $('edit-price').value=r?.price??'';$('edit-size').value=r?.size??'';$('edit-unit').value=r?.unit||'oz';
- $('edit-link').value=r?.link||'';$('edit-image').value=r?.image?.startsWith('https:')?r.image:'';
+ $('edit-link').value=r?.link||'';$('edit-image').value=draft.original.startsWith('https:')?draft.original:'';
  showChosenPhoto();$('edit-shipping').checked=r?.shipping||false;$('delete').hidden=!r;$('editor').showModal();
  if(r)$('edit-price').focus();
 }
@@ -882,12 +904,13 @@ $('edit-link').onchange=()=>{
 };
 $('edit-image').oninput=e=>{if(!draft)return;$('edit-file').value='';setLinkedPhoto(url(e.target.value.trim()),350);formError('');};
 $('photo-remove-bg').onchange=()=>{if(!draft)return;if(draft.isSaved)draft.trySaved=true;showChosenPhoto();};
-$('photo-clean-existing').onclick=()=>{if(!draft)return;draft.trySaved=true;$('photo-remove-bg').checked=true;showChosenPhoto();};
+$('photo-strength').oninput=()=>{if(!draft)return;if(draft.isSaved)draft.trySaved=true;showChosenPhoto(130);};
+$('photo-clean-existing').onclick=()=>{if(!draft)return;draft.trySaved=true;$('photo-remove-bg').checked=true;if(!$('photo-strength').valueAsNumber)$('photo-strength').value=50;showChosenPhoto();};
 $('photo-clear').onclick=()=>{if(!draft)return;$('edit-file').value='';$('edit-image').value='';setLinkedPhoto('');formError('');};
 $('edit-file').onchange=async e=>{
  const file=e.target.files[0],d=draft;if(!file||!d)return;
  clearPhotoJob();const ticket=photoJob;
- $('price-save').disabled=true;$('photo-remove-bg').disabled=true;formError('');
+ $('price-save').disabled=true;$('photo-remove-bg').disabled=true;$('photo-strength').disabled=true;formError('');
  let src;
  try{
   if(file.size>18_000_000)throw Error('Photo too large');
@@ -896,11 +919,13 @@ $('edit-file').onchange=async e=>{
   if(ticket!==photoJob||draft!==d)return;
   const original=photoData(c);
   if(!original)throw Error('Photo too large after compression');
-  const cut=$('photo-remove-bg').checked?removeEdgeWhite(c):'';
+  const strength=$('photo-strength').valueAsNumber;
+  const cut=$('photo-remove-bg').checked?removeEdgeWhite(c,strength):'';
   $('edit-image').value='';
-  Object.assign(d,{original,cut,changed:true,isSaved:false,trySaved:false});
+  Object.assign(d,{original,cut,cutStrength:strength,decoded:null,changed:true,isSaved:false,trySaved:false});
   clearPhotoJob();
   $('photo-clean-existing').hidden=true;
+  $('photo-strength-box').hidden=!$('photo-remove-bg').checked;
   setPhoto(cut||original,cut?'Background removed. Uncheck to see the original.':$('photo-remove-bg').checked?'No clear white background removed. Keeping the original.':'Original photo preview');
  }catch{
   if(ticket===photoJob&&draft===d){e.target.value='';formError('Couldn’t read this photo. Try a JPG or PNG under 18 MB.');}
@@ -919,7 +944,7 @@ $('price-form').onsubmit=e=>{
  if(value('link')&&!src)return formError('Use an HTTPS link for the product page.');
  const price=$('edit-price').valueAsNumber, size=$('edit-size').valueAsNumber, unit=value('unit');
  if(unit==='count'&&Number.isFinite(size)&&!Number.isInteger(size))return formError('Count must be a whole number.');
- const old=draft.existing, saved=normalize({id:old?.id||id(),store:value('store'),name:value('name'),category:value('category'),tags:value('tags').split(','),price,size,unit,link:src,image:draft.photo||img,shipping:$('edit-shipping').checked,checked:new Date().toISOString()},branch);
+ const old=draft.existing, saved=normalize({id:old?.id||id(),store:value('store'),name:value('name'),category:value('category'),tags:value('tags').split(','),price,size,unit,link:src,image:draft.photo||img,photoSource:draft.original,photoStrength:draft.cutStrength,shipping:$('edit-shipping').checked,checked:new Date().toISOString()},branch);
  if(!saved)return formError('Check the product name and store.');
  if(!old&&rows.length>=1000)return formError('You’ve reached 1,000 entries. Delete an old price to add another.');
  rows=old?rows.map(r=>r.id===old.id?saved:r):[...rows,saved];
