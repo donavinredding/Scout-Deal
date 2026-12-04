@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout Deal</title>
+<!-- EDIT MAP: STYLES = visual layout; SEARCH_PANEL = inputs; PRICE_EDITOR = fields; SPLIT_LAYOUT = responsive grid and compact workspace; RESOURCE_PANE = lookup controls; LOOKUP_SOURCES = retailer search routes and sort support;
+     MODEL = filtering and calculations; STORES = branch list; STORE_MAP = map; THEME = dark mode; STORAGE = backup/import;
+     RESULTS = cards; SEARCH_FACTORY = isolated state and rendering; SEARCH_INDEX = optional JSON; RESOURCE_DATA = built-in links; EVENTS = controls; PHOTO = local photo resize and known product info. -->
+<style>
+/* STYLES */
+:root{color-scheme:light;--ink:#243248;--muted:#536176;--blue:#2259df;--deeper:#1744bc;--line:#dce4f0;--bg:#f5f7fb;--paper:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0}h1,h2,h3,p{margin:0}button,input,select,summary{font:inherit}button,summary{cursor:pointer}
+button,input:not([type=checkbox]),select{min-height:44px}input,select{min-width:0;border:1px solid #a8b7ce;border-radius:9px;background:white;color:var(--ink);padding:.55rem .65rem}
+button,.actions a{padding:.55rem .8rem;border:1px solid #a8b7ce;background:white;color:var(--deeper);border-radius:9px;font-weight:650}
+button:hover{background:#edf3ff}button.primary{border-color:var(--blue);background:var(--blue);color:white}button.primary:hover{background:var(--deeper)}
+:focus-visible{outline:3px solid #b65f00;outline-offset:2px}a{color:var(--deeper)}[hidden]{display:none!important}
+header{text-align:center;border-bottom:1px solid var(--line);background:var(--paper);padding:.9rem 1rem}h1{font-size:1.1rem}
+main{max-width:52rem;margin:auto;padding:1rem}.panel,.empty{padding:1rem;background:white;border:1px solid var(--line);border-radius:14px}
+.controls{display:grid;gap:.8rem}.line{display:grid;grid-template-columns:4.1rem minmax(0,1fr);align-items:center;gap:.4rem}.label{font-size:.93rem;font-weight:700}
+.stores{display:flex;gap:.4rem;flex-wrap:wrap}.chip{position:relative;display:inline-flex;align-items:center;gap:.4rem;min-height:44px;border:1px solid #a8b7ce;border-radius:9px;padding:.3rem .55rem;font-size:.875rem;line-height:1.2;cursor:pointer}.chip:has(input:checked){background:#e8f0ff;color:#163e9e;border-color:#789be9}.chip input{margin:0;accent-color:var(--blue);width:1rem;height:1rem}.chip small{display:block;margin-top:.15rem;font-size:.8rem;overflow-wrap:anywhere}.chip{max-width:100%}
+.toolbar,.actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}.toolbar{margin-top:.85rem}.toolbar span{flex:1;color:var(--muted);font-size:.875rem}
+#results{display:grid;gap:.65rem}.result-head{display:flex;gap:.5rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:1.2rem 0 .6rem}.result-head h2{font-size:1.05rem}.result-head p,.help,.meta,.foot{font-size:.875rem;color:var(--muted)}
+.offer{display:grid;grid-template-columns:minmax(86px,27%) minmax(0,1fr);gap:.6rem;background:white;border:1px solid var(--line);border-radius:14px;padding:.65rem;box-shadow:0 5px 15px #202e4b08}
+.photo{margin:0;border-radius:10px;overflow:hidden;min-height:108px;background:#e8effe;color:#264785;display:grid;place-items:center;text-align:center;font-size:.875rem;padding:.4rem}.photo img{display:block;width:100%;height:108px;object-fit:contain}.offer-info{background:var(--blue);color:#fff;border-radius:10px;padding:.65rem .75rem;min-width:0;overflow-wrap:anywhere}
+.offer-info h3{font-size:1rem;line-height:1.25;margin:.35rem 0}.storeline{font-size:.95rem;font-weight:750}.branch,.checked{display:block;font-size:.875rem;color:#edf3ff}.price{font-size:1.15rem;font-weight:760}.unit{margin-top:.1rem}.offer-info a,.offer-info button{color:white}.offer-info .actions a,.offer-info button{background:transparent;border:1px solid #cfddff;padding:.2rem .45rem}.offer-info .actions a:hover,.offer-info button:hover{background:#143ca9}.offer-info .actions a{display:inline-flex;align-items:center;min-height:44px;font-size:.875rem}.offer-info button{font-size:.875rem}.offer-info .actions{margin-top:.35rem}
+details.settings{margin-top:1.25rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:10px;background:white}.settings summary{padding:.45rem 0;font-weight:650}.settings .actions{margin-top:.55rem}.settings .actions a{font-size:.875rem}.foot{margin:.7rem 0 0}.empty{display:grid;gap:.55rem}.empty .actions{margin-top:.2rem}
+dialog{max-height:calc(100dvh - 1rem);width:min(30rem,calc(100% - 1rem));border:1px solid var(--line);border-radius:14px;color:var(--ink);padding:1rem}dialog::backdrop{background:#17284586}dialog h2{font-size:1.2rem}form.editor{display:grid;gap:.7rem;margin-top:.8rem}form.editor label{display:grid;gap:.25rem;font-weight:620;font-size:.93rem}.two{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;min-width:0}.wide{width:100%}.checkline{display:flex!important;align-items:center}.error{color:#9a2626}.danger{color:#a32626}
+@media(min-width:45rem){#results{grid-template-columns:1fr 1fr}.empty{grid-column:1/-1}main{padding:1.5rem}.panel{padding:1.1rem 1.25rem}}
+@media(max-width:365px){main{padding:.7rem}.panel{padding:.75rem}.offer{padding:.48rem;gap:.35rem}}
+/* THEME */
+:root{--input-bg:#fff;--btn-bg:#fff;--btn-hover:#edf3ff;--border:#a8b7ce;--chip-bg:#e8f0ff;--chip-ink:#163e9e;--chip-border:#789be9;--image-bg:#e8effe;--image-ink:#264785;--map-bg:#e7efeb;--road:#b7c5c2;--road-main:#8b9f9f;--map-text:#28404c}
+:root[data-theme=dark]{color-scheme:dark;--ink:#edf2fb;--muted:#b7c4d8;--blue:#254fba;--deeper:#b7ccff;--line:#344259;--bg:#111827;--paper:#1c2637;--input-bg:#131c2a;--btn-bg:#222f46;--btn-hover:#314467;--border:#596e8a;--chip-bg:#233c67;--chip-ink:#ecf3ff;--chip-border:#789be9;--image-bg:#26334d;--image-ink:#d6e3fc;--map-bg:#1b2c31;--road:#425553;--road-main:#7e9396;--map-text:#e3eeee}
+header{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:.35rem;padding:.45rem .75rem}header h1{grid-column:2}header button{justify-self:end;white-space:nowrap}
+.panel,.empty,.offer,details.settings,dialog{background:var(--paper)}input:not([type=checkbox]),select{background:var(--input-bg);border-color:var(--border)}
+button,.actions a{background:var(--btn-bg);border-color:var(--border)}button:hover{background:var(--btn-hover)}button.primary:hover{background:#1744bc}
+.chip{border-color:var(--border)}.chip:has(input:checked){background:var(--chip-bg);color:var(--chip-ink);border-color:var(--chip-border)}.photo{background:var(--image-bg);color:var(--image-ink)}
+:root[data-theme=dark] .error,:root[data-theme=dark] .danger{color:#ffaaaa}
+button.quiet{background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:.18em;padding:.25rem .45rem;font-size:.875rem}button.quiet:hover{background:var(--btn-hover)}
+.store-section .stores{margin:.25rem 0 .35rem}.store-heading{display:flex;align-items:center;gap:.25rem}.store-heading .label{margin-right:auto}.store-section{border-block:1px solid var(--line);padding:.2rem 0 .55rem}.chip{padding:.35rem .55rem}
+#status{min-width:min(100%,13rem)}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.25rem}
+.compact-row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-size:.875rem;padding:.45rem 0}.compact-row>a{min-height:40px;display:inline-flex;align-items:center;padding:.2rem .35rem;font-size:.875rem}.compact-row .address{flex:1;min-width:min(100%,9rem);overflow-wrap:anywhere}
+#map-dialog{width:min(48rem,calc(100% - 1rem))}#map-view{position:relative;height:clamp(220px,40vh,395px);overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--map-bg)}
+#base-map,#map-pins{position:absolute;inset:0;width:100%;height:100%}#base-map polyline{fill:none;stroke:var(--road);stroke-width:1.1}#base-map .major{stroke:var(--road-main);stroke-width:2}#base-map text{fill:var(--map-text);font:650 11px system-ui;paint-order:stroke;stroke:var(--map-bg);stroke-width:3px;stroke-linejoin:round}#base-map .stem{stroke:var(--map-text);stroke-width:1}
+#map-pins button{position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;min-height:0;padding:0;display:grid;place-items:center;border:2px solid white;border-radius:50%;background:#194cbe;color:white;font-size:.72rem;box-shadow:0 1px 5px #0006}#map-pins button[aria-pressed=true]{background:#8c380d;z-index:1}
+.map-tools,.map-attribution{display:flex;align-items:center;justify-content:space-between;gap:.35rem;flex-wrap:wrap}.map-attribution{font-size:.8rem;padding:.35rem 0}.map-attribution a{color:var(--muted)}
+#map-filters{margin:.35rem 0}#map-branches{display:grid;gap:.1rem}#map-branches label{display:flex;gap:.45rem;align-items:center;min-height:42px;border-top:1px solid var(--line);font-size:.875rem}#map-branches input{accent-color:var(--blue);flex:none;width:1rem;height:1rem}
+@media(max-width:420px){header{grid-template-columns:1fr auto}header h1{grid-column:1;justify-self:start}.chip{white-space:normal}}
+#location-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin-top:.7rem}#location-picker[hidden]{display:none}#location-picker label{display:grid;grid-template-columns:minmax(0,1fr);gap:.22rem;font-size:.93rem;font-weight:620}#location-picker select{width:100%}
+/* SPLIT_LAYOUT */
+main{max-width:78rem}.split-workspace{display:grid;grid-template-columns:1fr 1fr;gap:clamp(.8rem,2vw,1.4rem);align-items:start}
+.workspace-pane{min-width:0}.workspace-title{font-size:1.2rem;margin:0 0 .65rem}
+@media(width < 700px){.split-workspace{grid-template-columns:1fr}}
+#results,#resource-results{list-style:none;margin:0;padding:0;grid-template-columns:1fr}
+#results .empty{box-shadow:none}
+#resource-results{display:grid;gap:.5rem}
+.resource-panel{display:grid;gap:.55rem}
+.resource-panel input,.resource-panel select{width:100%}
+.resource-entry{display:grid;gap:.2rem;min-width:0;overflow-wrap:anywhere;padding:.75rem .9rem;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.resource-entry a{font-weight:700;justify-self:start}.resource-entry .help{margin:0}.product-tags{margin-top:.3rem}
+#online-action a{display:inline-flex;min-height:44px;align-items:center;border:1px solid var(--blue);border-radius:.55rem;padding:.45rem .65rem;background:var(--blue);color:#fff;font-weight:650;text-decoration:none}
+#online-action a:hover{text-decoration:underline}#online-action:empty{display:none}
+/* SEARCH_FILTERS */
+.search-filter-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem}
+.search-filter-row label{display:grid;gap:.26rem;min-width:0;font-size:.875rem;font-weight:650}
+.search-filter-row select{width:100%}
+#results .no-matches,#resource-results .no-matches{font-weight:650}
+#index-status{margin-top:.5rem;font-size:.875rem;color:var(--muted)}
+@media(width < 375px){.search-filter-row{grid-template-columns:1fr}}
+/* COMPACT_LAYOUT */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+main{max-width:72rem}
+.workspace-head{display:flex;align-items:center;justify-content:space-between;gap:.55rem;min-height:44px;margin-bottom:.6rem}
+.workspace-head .workspace-title{margin:0;scroll-margin-top:3.1rem}
+.compare-panel,.resource-panel{display:grid;gap:.55rem;padding:clamp(.7rem,2.5vw,1rem)}
+.compare-panel>input,.resource-panel>input{width:100%}
+.locations-bar{position:relative}.locations-actions{position:absolute;right:0;top:0;display:flex;gap:.05rem}
+.store-picker summary,.filter-picker summary{display:list-item;min-height:44px;padding:.68rem .35rem;font-size:.93rem;font-weight:650;cursor:pointer}
+.store-picker summary{margin-right:8rem}
+.store-picker .stores{padding:.25rem 0}.store-picker #store-count,.filter-picker #filter-count{color:var(--muted);font-weight:500;font-size:.875rem}
+#branch-summary{margin-top:-.25rem;overflow-wrap:anywhere}
+.sort-bar,.lookup-bar{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) auto;gap:.45rem}
+.sort-bar>select,.lookup-bar>select{width:100%}
+.filter-picker[open]{grid-column:1/-1;grid-row:2;padding:.2rem .65rem .65rem;border:1px solid var(--line);border-radius:9px}
+.filter-picker label,.compact-select{display:grid;gap:.3rem;font-size:.875rem}.filter-picker .checkline{min-height:42px}
+#online-action a{white-space:normal;text-align:center;justify-content:center;text-wrap:balance;font-size:.9rem;padding:.45rem .6rem}
+#online-action button:disabled{opacity:.6;cursor:default}
+#resource-drawer{margin-top:.65rem}#resource-count{color:var(--muted);font-size:.875rem;font-weight:500;margin-left:.25rem}
+#resource-results .resource-entry{margin-top:.35rem}
+#resource-drawer select{width:100%}
+.result-head{margin:.7rem 0 .35rem}.save-note{min-height:1.4em;margin:.65rem 0 0}
+.index-drawer{margin-top:.6rem!important;padding:.2rem .55rem!important}
+#entry-details{margin:0}.entry-extras{display:grid;gap:.45rem}.entry-extras input[type=file]{padding:.4rem;font-size:.875rem;width:100%}
+.price-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);gap:.45rem}.price-fields input,.price-fields select,#edit-store{width:100%}
+.mobile-jump{display:none}
+@media(width < 700px){
+ .mobile-jump{display:flex;justify-content:center;gap:.6rem;margin:0 0 .6rem;position:sticky;top:0;z-index:2;background:var(--bg);padding:.25rem}
+ .mobile-jump a{min-height:40px;display:inline-flex;align-items:center;padding:.35rem .65rem;border-radius:.6rem;background:var(--paper);font-size:.875rem;font-weight:650}
+}
+@media(width < 375px){.locations-actions{gap:0}.locations-actions button{padding-inline:.25rem}.store-picker summary{margin-right:6.8rem}}
+#resource-drawer:not([open]) #resource-count,.save-note:empty{display:none}
+.offer.no-photo{grid-template-columns:minmax(0,1fr)}
+/* LOOKUP_SORT */
+.online-sort{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;font-size:.875rem;font-weight:650}
+.online-sort[hidden]{display:none}
+.lookup-notes{display:grid;gap:.3rem}
+.lookup-notes a{display:inline-flex;align-items:center;min-height:40px;font-size:.875rem;font-weight:650}
+@media(width < 380px){.lookup-bar{grid-template-columns:1fr}.lookup-bar #online-action a,.lookup-bar #online-action button{width:100%}}
+</style>
+</head>
+<body>
+<header><h1>Scout Deal</h1><button id="theme" class="quiet" type="button" aria-pressed="false">Dark mode</button></header>
+<main>
+<!-- SPLIT_LAYOUT -->
+<nav class="mobile-jump" aria-label="Jump to a pane">
+  <a href="#compare-heading">Saved prices</a><a href="#resource-heading">Look up a price</a>
+</nav>
+<div class="split-workspace">
+<section class="workspace-pane" aria-labelledby="compare-heading">
+<!-- SEARCH_PANEL -->
+<div class="workspace-head"><h2 class="workspace-title" id="compare-heading" tabindex="-1">Saved prices</h2><button class="primary" id="add">+ Add price</button></div>
+<section class="panel compare-panel" aria-label="Search and filter">
+  <label class="sr-only" for="query">Search saved prices</label>
+  <input id="query" type="search" maxlength="100" placeholder="Search saved prices" autocomplete="off">
+  <div class="locations-bar">
+    <details class="store-picker" id="store-picker">
+      <summary id="store-label">Stores <span id="store-count"></span></summary>
+      <div class="stores" id="store-filters" role="group" aria-labelledby="store-label"></div>
+    </details>
+    <div class="locations-actions"><button id="stores-open" class="quiet">Locations</button><button id="map-open" class="quiet">Map</button></div>
+  </div>
+  <p id="branch-summary" class="help"></p>
+  <div class="sort-bar">
+    <label class="sr-only" for="sort">Sort prices</label>
+    <select id="sort"><option value="unit">Best unit price</option><option value="price">Lowest price</option><option value="high">Highest price</option><option value="recent">Newest first</option></select>
+    <details class="filter-picker"><summary>Filters <span id="filter-count"></span></summary>
+      <label for="price-category">Category<select id="price-category"></select></label>
+      <label class="checkline"><input id="shipping" type="checkbox"> Include shipping</label>
+    </details>
+  </div>
+</section>
+<div class="result-head"><p id="results-title">Your entries</p><p id="count" aria-live="polite"></p></div>
+<ul id="results" role="list" aria-labelledby="results-title"></ul>
+</section>
+<!-- RESOURCE_PANE -->
+<section class="workspace-pane" aria-labelledby="resource-heading">
+<div class="workspace-head"><h2 class="workspace-title" id="resource-heading" tabindex="-1">Look up a price</h2></div>
+<div class="panel resource-panel">
+  <label class="sr-only" for="resource-query">Product to look up</label>
+  <input id="resource-query" type="search" maxlength="150" placeholder="Search for bread, milk, eggs…" autocomplete="off">
+  <div class="lookup-bar">
+    <label class="sr-only" for="lookup-scope">Search online at</label>
+    <select id="lookup-scope">
+      <option value="web">Google</option><option value="shopping">Google Shopping</option><option value="walmart">Walmart</option><option value="dg">Dollar General</option>
+      <option value="five">Five Below</option><option value="ollies">Ollie’s</option><option value="aldi">ALDI</option>
+      <option value="tree">Dollar Tree</option><option value="brew">7 Brew</option><option value="sams">Sam’s Club</option><option value="dutch">Dutch Bros</option>
+    </select>
+    <div id="online-action"></div>
+  </div>
+  <label id="online-sort-wrap" class="online-sort" for="lookup-sort" hidden>Online sort
+    <select id="lookup-sort"><option value="recommended">Recommended</option><option value="low">Price: Low to High</option></select>
+  </label>
+  <div class="lookup-notes"><p id="lookup-hint" class="help"></p><div id="lookup-shortcut" hidden></div></div>
+</div>
+<details class="settings" id="resource-drawer">
+  <summary>Store links <span id="resource-count" aria-live="polite"></span></summary>
+  <label class="compact-select" for="resource-category">Category<select id="resource-category"></select></label>
+  <ul id="resource-results" role="list" aria-label="Store links"></ul>
+</details>
+</section>
+</div>
+<!-- SETTINGS -->
+<details class="settings utility-drawer" id="utility">
+<summary>Settings &amp; backups</summary>
+<div class="actions"><button id="backup">Export backup</button><button id="import">Import backup</button><button id="example">View bread example</button><input type="file" id="import-file" accept=".json,application/json" hidden></div>
+<details class="settings index-drawer"><summary>Search index</summary>
+  <p class="help">Customize Store links with a JSON file.</p>
+  <div class="actions"><button type="button" id="load-index">Import search index</button><button type="button" id="clear-index">Use built-in links</button></div>
+  <input type="file" id="index-file" accept=".json,application/json" hidden>
+  <p id="index-status" role="status"></p>
+</details>
+</details>
+<p id="status" class="help save-note" role="status"></p>
+</main>
+<!-- PRICE_EDITOR -->
+<dialog id="editor" aria-labelledby="editor-title">
+<h2 id="editor-title">Add a price</h2>
+<form id="price-form" class="editor">
+<label>Product name<input id="edit-name" maxlength="140" required placeholder="White sandwich bread"></label>
+<label>Store location<select id="edit-store" required></select></label>
+<div class="price-fields">
+  <label>Price ($)<input id="edit-price" type="number" min="0" max="99999" step=".01" inputmode="decimal" placeholder="1.52"></label>
+  <label>Size<input id="edit-size" type="number" min=".001" max="999999" step="any" inputmode="decimal" placeholder="20"></label>
+  <label>Size unit<select id="edit-unit"><option value="oz">oz</option><option value="lb">lb</option><option value="g">g</option><option value="kg">kg</option><option value="fl oz">fl oz</option><option value="ml">mL</option><option value="l">L</option><option value="count">count</option></select></label>
+</div>
+<label>Product link <span class="help">Optional</span><input id="edit-link" type="url" maxlength="2048" placeholder="https://…"></label>
+<details class="settings" id="entry-details"><summary>Photo, category &amp; tags</summary>
+<div class="entry-extras">
+<label for="edit-file">Upload photo</label><input type="file" id="edit-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+<label for="edit-image">Or paste a photo URL<input type="url" id="edit-image" maxlength="2048" placeholder="https://…"></label>
+<div class="actions" id="photo-state" hidden><span id="photo-text" class="help"></span><button type="button" id="photo-clear">Remove photo</button></div>
+<label>Category<select id="edit-category"></select></label>
+<label>Tags <span class="help">Separate with commas</span><input id="edit-tags" maxlength="200" placeholder="bakery, sandwich"></label>
+<label class="checkline"><input id="edit-shipping" type="checkbox"> Shipping only</label>
+</div>
+</details>
+<p id="edit-error" class="error" role="status" hidden></p>
+<div class="actions"><button class="primary" id="price-save">Save price</button><button type="button" data-close="editor">Cancel</button><button type="button" id="delete" class="danger" hidden>Delete entry</button></div>
+</form>
+</dialog>
+<!-- STORE_LOCATIONS -->
+<dialog id="locations" aria-labelledby="locations-title">
+<div class="dialog-head"><h2 id="locations-title">Store locations</h2><button type="button" class="quiet" data-close="locations">Done</button></div>
+<p class="help">Choose the branch each store filter uses.</p>
+<div class="editor" id="location-picker">
+<label>Store<select id="location-store"></select></label>
+<label>Branch<select id="location-branch"></select></label>
+<div id="branch-detail" class="compact-row"></div>
+<div class="actions"><button type="button" id="new-branch">+ Add a location</button><button type="button" class="quiet" id="update-pin" hidden>Set map pin</button><button type="button" id="open-from-locations">View map</button></div>
+</div>
+<form id="new-branch-form" class="editor" hidden>
+<label>Store name<input id="new-chain" maxlength="80" required placeholder="Start typing a store" list="known-stores"><datalist id="known-stores"></datalist></label>
+<label>Street, city and ZIP<input id="new-address" maxlength="180" required></label>
+<label>Map coordinates <span class="help">Optional. Copy latitude, longitude from Google Maps or enter them here. Without coordinates, the location still has a Directions link but no pin.</span><input id="new-coordinates" maxlength="80" placeholder="36.7357, -97.0674"></label>
+<p id="branch-error" role="status" class="error" hidden></p>
+<div class="actions"><button class="primary">Save location</button><button type="button" id="cancel-branch">Cancel</button></div>
+</form>
+</dialog>
+<!-- STORE_MAP -->
+<dialog id="map-dialog" aria-labelledby="map-title">
+<div class="dialog-head"><h2 id="map-title">Store map</h2><button type="button" class="quiet" data-close="map-dialog">Done</button></div>
+<p class="help">Pins show saved store locations, not stock. Map filters don’t change price results.</p>
+<div class="map-tools"><button id="fit-map" class="quiet" type="button">Fit pins</button><button id="local-map" class="quiet" type="button">Zoom to Ponca City</button></div>
+<div id="map-view"><svg id="base-map" aria-hidden="true"></svg><div id="map-pins"></div></div>
+<div class="map-attribution"><span id="map-count" aria-live="polite"></span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
+<div id="pin-detail" class="compact-row" aria-live="polite"></div>
+<details id="map-filters" class="settings"><summary>Show or hide map locations</summary>
+<div class="actions"><button id="map-all" type="button" class="quiet">Show all</button><button id="map-none" type="button" class="quiet">Hide all</button></div>
+<div id="map-branches"></div>
+</details>
+<button id="open-from-map" type="button" class="quiet">Manage store locations</button>
+</dialog>
+<script>
+/* STORE_DIRECTORY: branches preloaded from Deal Scout 3. */
+const DIRECTORY=[
+ {id:'wm-823',chain:'walmart',number:'823',street:'1101 E Prospect Ave',city:'Ponca City',state:'OK',zip:'74601',lat:36.741172,lng:-97.071964,link:'https://www.walmart.com/store/823-ponca-city-ok'},
+ {id:'dg-4568',chain:'dg',number:'4568',street:'2902 N 14th St',city:'Ponca City',state:'OK',zip:'74601',lat:36.737428,lng:-97.067339,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/4568'},
+ {id:'dg-3248',chain:'dg',number:'3248',street:'729 N 14th St',city:'Ponca City',state:'OK',zip:'74601',lat:36.711737,lng:-97.067221,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/3248'},
+ {id:'dg-22100',chain:'dg',number:'22100',street:'211 W Hartford Ave',city:'Ponca City',state:'OK',zip:'74601',lat:36.724332,lng:-97.08537,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/22100'},
+ {id:'dg-4816',chain:'dg',number:'4816',street:'1601 W Grand Ave',city:'Ponca City',state:'OK',zip:'74601',lat:36.704062,lng:-97.10333,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/4816'},
+ {id:'dg-25580',chain:'dg',number:'25580',street:'3517 Lake Road',city:'Ponca City',state:'OK',zip:'74604',lat:36.709479,lng:-97.035585,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/25580'},
+ {id:'dg-13788',chain:'dg',number:'13788',street:'42 Old River Rd',city:'Ponca City',state:'OK',zip:'74604',lat:36.679751,lng:-97.049515,link:'https://www.dollargeneral.com/store-directory/ok/ponca-city/13788'},
+ {id:'wm-136',chain:'walmart',number:'136',street:'1219 W Doolin Ave',city:'Blackwell',state:'OK',zip:'74631',lat:36.810219,lng:-97.297407,link:'https://www.walmart.com/store/136-blackwell-ok'}
+];
+const MORE_STORES=[
+ {id:'five-ponca',chain:'five',street:'2606 N 14th St',city:'Ponca City',state:'OK',zip:'74601',lat:36.73547972,lng:-97.06903450,link:'https://locations.fivebelow.com/ok/ponca-city/2606-n-14th-st'},
+ {id:'ollies-ponca',chain:'ollies',street:'2005 N 14th St #109',city:'Ponca City',state:'OK',zip:'74601',lat:36.725208,lng:-97.065886,link:'https://www.ollies.com/pages/current-flyer'},
+ {id:'aldi-ponca',chain:'aldi',street:'1000 E Prospect Ave',city:'Ponca City',state:'OK',zip:'74601',lat:36.737743,lng:-97.0717704,link:'https://www.aldi.us/store/aldi/pages/locator/l/ok/ponca-city/1000-e-prospect-ave/l791'},
+ {id:'tree-ponca',chain:'tree',street:'2616 N 14th St',city:'Ponca City',state:'OK',zip:'74601',lat:36.7357945,lng:-97.0690459,link:'https://locations.dollartree.com/ok/ponca-city/2616-n-14th-st'},
+ {id:'brew-ponca',chain:'brew',street:'2601 N 14th St',city:'Ponca City',state:'OK',zip:'74601',lat:36.7355957,lng:-97.066453,link:'https://locations.7brew.com/ok/ponca-city/2601-n-14th-st'},
+ {id:'sams-edmond',chain:'sams',street:'1117 W I-35 Frontage Rd',city:'Edmond',state:'OK',zip:'73034',lat:35.642361,lng:-97.428306,link:'https://www.samsclub.com/club/6267-edmond-ok'},
+ {id:'dutch-perkins',chain:'dutch',street:'633 N Perkins Rd',city:'Stillwater',state:'OK',zip:'74075',lat:36.12917281,lng:-97.05092308,link:'https://www.dutchbros.com/locations/ok/stillwater/633-n.-perkins-rd'},
+ {id:'dutch-6th',chain:'dutch',street:'4310 W 6th Ave',city:'Stillwater',state:'OK',zip:'74074',lat:36.11655571,lng:-97.11700092,link:'https://www.dutchbros.com/locations/ok/stillwater/4310-w-6th-ave'}
+];
+
+/* EXACT_PRODUCT_PHOTOS: keyed by retailer and product ID, never by search term. */
+const EXACT_PRODUCTS={
+ 'dg:072250011372':{title:'Wonder Bread Classic White Sandwich Bread, 20 oz',amount:20,unit:'oz',image:'https://s7d1.scene7.com/is/image/dolgen/dg-13308901-1'},
+ 'walmart:10315752':{title:'Great Value White Sandwich Bread, 20 oz',amount:20,unit:'oz',image:'https://i5.walmartimages.com/seo/Great-Value-White-Sandwich-Bread-20-oz_b61644ef-cf31-438a-a445-30eb615b8e7b.ab3a9171e3107e8f706412c54fb1a4d4.jpeg?odnBg=FFFFFF&odnHeight=250&odnWidth=250'}
+};
+
+/* MODEL */
+'use strict';
+const $=id=>document.getElementById(id), fmtMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}), fmtNum=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
+const money=n=>fmtMoney.format(n);
+const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+const tokens=q=>q.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+const units={oz:['oz',1],lb:['oz',16],g:['oz',1/28.349523125],kg:['oz',1000/28.349523125],'fl oz':['fl oz',1],ml:['fl oz',1/29.5735295625],l:['fl oz',1000/29.5735295625],count:['item',1]};
+function url(value){try {const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=2048?u.href:'';}catch{return '';}}
+function safeImage(value){return typeof value==='string'&&value.length<=195000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:url(value);}
+const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;
+const priceCategories=['Groceries','Drinks','Household','Personal care','Other','Uncategorized'];
+const priceCategory=v=>priceCategories.includes(v)?v:'Uncategorized';
+const cleanTags=v=>Array.isArray(v)?v.map(t=>text(t,40)).filter(Boolean).slice(0,12):[];
+const stamp=v=>typeof v==='string'&&v.length<=32&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():'';
+const lex=(a,b)=>(a??Infinity)-(b??Infinity)||0;
+const id=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+/* STORE_DIRECTORY: built-in addresses and location source links */
+const chains={walmart:'Walmart',dg:'Dollar General',five:'Five Below',ollies:'Ollie’s',aldi:'ALDI',tree:'Dollar Tree',brew:'7 Brew',sams:"Sam’s Club",dutch:'Dutch Bros'};
+const marks={walmart:'W',dg:'DG',five:'5',ollies:'O',aldi:'A',tree:'DT',brew:'7',sams:'SC',dutch:'DB'};
+const base=Object.fromEntries([...DIRECTORY,...MORE_STORES].map(b=>[b.id,{...b,name:chains[b.chain],address:b.street+', '+b.city+', '+b.state+' '+b.zip}]));
+const defaults=Object.fromEntries(Object.keys(chains).map(k=>[k,Object.values(base).find(b=>b.chain===k).id]));
+const initialOn=[defaults.walmart,defaults.dg];
+let prefs={...defaults}, on=new Set(initialOn), rows=[], custom={}, example=false, draft=null, photoJob=0, hiddenMap=new Set(), themeMode;
+const branch=k=>Object.hasOwn(base,k)?base[k]:Object.hasOwn(custom,k)?custom[k]:null;
+const hasCoords=b=>Number.isFinite(b?.lat)&&Math.abs(b.lat)<=85&&Number.isFinite(b?.lng)&&Math.abs(b.lng)<=180;
+const groupKey=n=>tokens(n.normalize('NFKD')).join('-')||n.toLocaleLowerCase();
+const aliases=new Map(Object.entries({'ollies':'ollies','ollies-bargain-outlet':'ollies','5-below':'five','aldis':'aldi','7brew':'brew','samsclub':'sams','sams-club':'sams','dutchbros':'dutch'}));
+const chainKey=n=>Object.keys(chains).find(k=>groupKey(chains[k])===groupKey(n))||aliases.get(groupKey(n))||'extra:'+groupKey(n);
+const group=b=>b.chain==='extra'?chainKey(b.name):b.chain;
+const everything=()=>[...Object.values(base),...Object.values(custom)];
+function normalize(r,hasBranch){
+ if(!r||typeof r!=='object'||!text(r.id,180)||!text(r.name,140)||!hasBranch(r.store))return null;
+ const unit=Object.hasOwn(units,r.unit)?r.unit:'oz';
+ return {id:text(r.id,180),store:r.store,name:text(r.name,140),tags:cleanTags(r.tags),category:priceCategory(r.category),price:num(r.price,0,99999),size:num(r.size,.001,999999),unit,link:url(r.link),image:safeImage(r.image),shipping:r.shipping===true,checked:stamp(r.checked)};
+}
+function metric(r){const [unit,factor]=units[r.unit];return {unit,value:r.price!==null&&r.size!==null?r.price/(r.size*factor):null};}
+function selectRows(data,filters){
+ const {search,stores,shipping,sort}=filters, words=tokens(search);
+ const filtered=data.filter(r=>stores.has(r.store)&&(shipping||!r.shipping)&&words.every(w=>tokens(r.name).some(s=>s.startsWith(w))));
+ return filtered.sort((a,b)=>{
+  if((a.price===null)!==(b.price===null))return a.price===null?1:-1;
+  let cmp=0;
+  if(sort==='unit'){const x=metric(a),y=metric(b);const category=m=>m.value===null?3:({'oz':0,'fl oz':1,item:2})[m.unit];cmp=category(x)-category(y)||lex(x.value,y.value);}
+  if(sort==='recent')cmp=b.checked.localeCompare(a.checked);
+  return cmp||(sort==='high'?-lex(a.price,b.price):lex(a.price,b.price))||a.name.localeCompare(b.name);
+ });
+}
+
+/* STORES */
+const node=(tag,label,cls)=>{const n=document.createElement(tag);if(label!==undefined)n.textContent=label;if(cls)n.className=cls;return n;};
+const button=(label,fn)=>{const n=node('button',label);n.type='button';n.onclick=fn;return n;};
+const anchor=(label,href)=>{const a=node('a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;};
+function groups(){return [...new Set(everything().map(group))];}
+function selected(k){const found=branch(prefs[k]);return found&&group(found)===k?found:everything().find(b=>group(b)===k);}
+function activeStores(){return groups().map(selected).filter(Boolean);}
+function renderSummary(){
+ const a=activeStores().filter(b=>on.has(b.id));
+ $('store-count').textContent='('+a.length+' selected)';
+ $('branch-summary').textContent=a.length?a.map(b=>b.name).join(' · '):'No stores selected.';
+ $('branch-summary').title=a.map(b=>b.address).join(' | ');
+}
+function renderStores(){
+ const box=$('store-filters');box.replaceChildren();
+ for(const b of activeStores()){
+  const chip=node('label',undefined,'chip'), input=node('input');
+  input.type='checkbox';input.checked=on.has(b.id);input.dataset.branch=b.id;
+  chip.title=b.address;chip.append(input,node('span',b.name));box.append(chip);
+  input.onchange=()=>{input.checked?on.add(b.id):on.delete(b.id);save();renderSummary();render();};
+ }
+ renderSummary();
+}
+function options(select,choices,sel){select.replaceChildren(...choices.map(b=>new Option(b.name+' · '+b.address,b.id)));if(choices.some(b=>b.id===sel))select.value=sel;}
+function directions(b){return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(b.address)+'&travelmode=driving&dir_action=navigate';}
+function detail(parent,b,subtitle=''){
+ if(!b){parent.replaceChildren(node('span',subtitle,'help'));return;}
+ const address=node('div',undefined,'address');
+ address.append(node('strong',b.name),node('p',b.address,'help'));
+ if(subtitle)address.append(node('p',subtitle,'help'));
+ const dir=anchor('Directions',directions(b));
+ parent.replaceChildren(address,dir);
+ if(b.link)parent.append(anchor(b.chain==='ollies'?'Flyer':'Store page',b.link));
+ if(b.chain==='ollies')address.append(node('p','Weekly deals only. Call the store to check stock.','help'));
+}
+function changeBranch(b){
+ const k=group(b),old=selected(k);
+ if(old?.id===b.id)return;
+ if(old&&on.delete(old.id))on.add(b.id);
+ prefs[k]=b.id;save();renderStores();render();
+}
+function fillLocations(k){
+ const a=activeStores();
+ $('location-store').replaceChildren(...a.map(b=>new Option(b.name,group(b))));
+ $('location-store').value=k||group(a.find(b=>on.has(b.id))||a[0]);fillBranches();
+}
+function fillBranches(){
+ const k=$('location-store').value;
+ options($('location-branch'),everything().filter(b=>group(b)===k),selected(k)?.id);
+ const b=branch($('location-branch').value);detail($('branch-detail'),b);$('update-pin').hidden=!b||!Object.hasOwn(custom,b.id);
+}
+function locations(k){
+ $('new-branch-form').hidden=true;$('location-picker').hidden=false;
+ fillLocations(typeof k==='string'?k:'');$('locations').showModal();
+}
+
+/* STORAGE */
+const KEY='scout-deal-simple-v1';
+function snapshot(){return {format:'scout-deal-simple',version:1,prefs,on:[...on],custom:Object.values(custom),hiddenMap:[...hiddenMap],offers:rows,sort:$('sort').value,shipping:$('shipping').checked};}
+function status(message){$('status').textContent=message;}
+function save(){
+ if(example)return;
+ try{localStorage.setItem(KEY,JSON.stringify(snapshot()));status('Saved on this device.');}
+ catch{status('Couldn’t save here. Export a backup before closing.');}
+}
+function cleanStore(b,legacy=false){
+ const chain=b.chain,name=text(legacy?chains[chain]:b.name,80);
+ const address=legacy?text([b.street,b.city,[b.state,b.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),180):text(b.address,180);
+ const id=text(b.id,100);
+ if(!/^(?:extra|custom):[a-z0-9-]{2,85}$/i.test(id)||!name||!address||!(chain==='extra'||Object.hasOwn(chains,chain)))return null;
+ return {id,chain,name,address,...(hasCoords(b)?{lat:b.lat,lng:b.lng}:{})};
+}
+function decode(data){
+ const old=data?.format==='deal-scout'&&data.version===3;
+ if(!old&&!(data?.format==='scout-deal-simple'&&data.version===1))throw Error('Choose a Scout Deal or Deal Scout 3 backup.');
+ const raw=old?data.branches:data.custom;
+ if(!Array.isArray(raw)||raw.length>100||!Array.isArray(data.offers)||data.offers.length>1000)throw Error('This backup has an invalid store or price list.');
+ const c={};
+ for(const b of raw){const x=b&&cleanStore(b,old);if(!x||Object.hasOwn(c,x.id))throw Error('This backup has an invalid or repeated store.');c[x.id]=x;}
+ const get=k=>Object.hasOwn(base,k)?base[k]:Object.hasOwn(c,k)?c[k]:null;
+ const p={...defaults};
+ for(const [k,branchId] of Object.entries(data.prefs||{})){const b=get(branchId);if(b&&group(b)===k)p[k]=b.id;}
+ // Preserve any checked custom branch from the old picker if multiple same-name branches existed.
+ for(const branchId of Array.isArray(data.on)?data.on:[]){const b=get(branchId);if(b&&b.chain==='extra'&&!Object.hasOwn(data.prefs||{},group(b)))p[group(b)]=b.id;}
+ const seen=new Set(), r=[];let skipped=0;
+ for(const a of data.offers){
+  if(!a||typeof a!=='object')throw Error('This backup has an unreadable price.');
+  if(old&&(!get(a.branchId)||get(a.branchId).chain!==a.store)){skipped++;continue;}
+  const x=normalize(old?{id:a.id,name:a.title,store:a.branchId,price:a.price,unit:a.unit,size:a.amount!==null&&Number.isFinite(a.packs)?a.amount*a.packs:a.amount,link:a.link,image:a.image,checked:a.checked,shipping:a.mode==='shipping'}:a,get);
+  if(!x||seen.has(x.id))throw Error('This backup contains an invalid or repeated price.');
+  seen.add(x.id);r.push(x);
+ }
+ const current=[...new Set([...Object.values(base),...Object.values(c)].map(group))].map(k=>p[k]||Object.values(c).find(b=>group(b)===k)?.id);
+ return {p,r,c,skipped,on:new Set(!old&&Array.isArray(data.on)?data.on.filter(k=>current.includes(k)):initialOn),hidden:new Set(Array.isArray(data.hiddenMap)?data.hiddenMap.filter(k=>get(k)):[]),sort:['unit','price','high','recent'].includes(data.sort)?data.sort:'unit',shipping:data.shipping===true};
+}
+function restore(d){prefs=d.p;rows=d.r;custom=d.c;on=d.on;hiddenMap=d.hidden;$('sort').value=d.sort;$('shipping').checked=d.shipping;}
+function download(){
+ const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)],{type:'application/json'})), a=node('a');a.href=u;a.download='scout-deal-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+
+/* RESULTS */
+const DEMO=[
+ {id:'demo-w',store:'wm-823',name:'Great Value White Sandwich Bread',category:'Groceries',size:20,unit:'oz',price:1.52,link:'https://www.walmart.com/ip/10315752',image:EXACT_PRODUCTS['walmart:10315752'].image,shipping:false,checked:''},
+ {id:'demo-d',store:'dg-4568',name:'Wonder Classic White Sandwich Bread',category:'Groceries',size:20,unit:'oz',price:3,link:'https://www.dollargeneral.com/p/wonder-bread-classic-white-sandwich-bread-20-oz/072250011372',image:EXACT_PRODUCTS['dg:072250011372'].image,shipping:false,checked:''}
+];
+function card(r){
+ const b=branch(r.store), article=node('li',undefined,'offer'), fig=node('figure',undefined,'photo');
+ const missing=()=>{fig.remove();article.classList.add('no-photo');};
+ if(r.image){const img=node('img');img.alt=r.name;img.referrerPolicy='no-referrer';img.loading='lazy';img.onerror=missing;img.src=r.image;fig.append(img);}else missing();
+ const info=node('div',undefined,'offer-info'), store=node('p',b.name,'storeline');
+ store.append(node('span',b.street||b.address,'branch'));info.append(store,node('h3',r.name+(r.size===null?'':' · '+fmtNum.format(r.size)+' '+r.unit)),node('p',r.price===null?'Price unavailable':money(r.price),'price'));
+ const labels=[r.category&&r.category!=='Uncategorized'?r.category:'',...(r.tags||[])].filter(Boolean);
+ if(labels.length)info.append(node('p',labels.join(' · '),'checked product-tags'));
+ const m=metric(r);if(m.value!==null){const unitPrice=m.value.toFixed(m.value>0&&m.value<.01?4:3).replace(/(\.\d{2})0+$/,'$1');info.append(node('p','$'+unitPrice+'/'+m.unit,'unit'));}
+ if(example)info.append(node('p','Example only · not a current offer','checked'));
+ else if(r.checked)info.append(node('p','Last entered '+new Date(r.checked).toLocaleDateString(), 'checked'));
+ if(r.shipping)info.append(node('p','Shipping only','checked'));
+ const buttons=node('div',undefined,'actions');
+ if(r.link)buttons.append(anchor('Product link',r.link));
+ if(!example)buttons.append(button(r.price===null?'Enter price':'Edit',()=>editor(r)));
+ info.append(buttons);if(r.image)article.append(fig);article.append(info);return article;
+}
+/* SEARCH_FACTORY: layout is HTML/CSS. Each instance owns its own index, query and category. */
+function createSearchPane({input,results,status,category,categories=[],items=[],fields,renderItem,renderEmpty,onQuery,remember=()=>true}){
+ const queryKey='scout-deal:search:'+input.id, categoryKey=queryKey+':category';
+ const normalizeQuery=q=>String(q??'').trim().toLowerCase().replace(/\s+/g,' ');
+ let data=items.slice(), selectedCategory='';
+ try{
+  const saved=localStorage.getItem(queryKey);
+  if(saved!==null)input.value=saved.slice(0,input.maxLength>0?input.maxLength:500);
+  selectedCategory=(localStorage.getItem(categoryKey)||'').slice(0,50);
+ }catch{}
+ function updateCategories(){
+  const options=[...new Set([...categories,...data.map(item=>fields(item).category).filter(Boolean),selectedCategory].filter(Boolean))];
+  category.replaceChildren(new Option('All categories',''),...options.map(value=>new Option(value,value)));
+  category.value=selectedCategory;
+ }
+ function renderPane(){
+  const query=input.value.trim(), words=normalizeQuery(query).split(' ').filter(Boolean);
+  const found=data.filter(item=>{
+   const {title,tags,category:kind,description}=fields(item);
+   if(selectedCategory&&kind!==selectedCategory)return false;
+   const haystack=normalizeQuery([title,...(Array.isArray(tags)?tags:[]),kind,description].join(' '));
+   return words.every(word=>haystack.includes(word));
+  });
+  status.textContent=found.length+(found.length===1?' match':' matches');
+  const frag=document.createDocumentFragment();
+  if(found.length){for(const item of found)frag.append(renderItem(item));}
+  else{
+   const empty=query||selectedCategory
+     ?node('li','No matches found','resource-entry no-matches')
+     :renderEmpty?.();
+   frag.append(empty||node('li','No matches found','resource-entry no-matches'));
+  }
+  results.replaceChildren(frag);
+  if(onQuery)onQuery(query);
+ }
+ function persist(k,v){if(remember())try{localStorage.setItem(k,v);}catch{}}
+ input.addEventListener('input',()=>{persist(queryKey,input.value);renderPane();});
+ category.addEventListener('change',()=>{selectedCategory=category.value;persist(categoryKey,selectedCategory);renderPane();});
+ updateCategories();renderPane();
+ return {
+  setData(items){data=items.slice();updateCategories();renderPane();},
+  getCategory(){return selectedCategory;},
+  setCategory(value){selectedCategory=value;updateCategories();renderPane();}
+ };
+}
+
+function emptyPrices(search){
+ const scope=new Set(activeStores().filter(b=>on.has(b.id)).map(b=>b.id));
+ const empty=node('li',undefined,'empty');
+ const title=!scope.size?'Select a store to compare':example?'No examples for these filters':!rows.length?'No prices saved yet':'No saved prices match';
+ empty.append(node('strong',title));
+ if(!scope.size)empty.append(node('p','Check at least one store above.','help'));
+ else if(example)empty.append(node('p','The sample cards use the default Walmart and Dollar General branches.','help'));
+ else if(!rows.length)empty.append(node('p','Add an item to compare prices here.','help'));
+ else empty.append(node('p','Try a different search, check the branch, or add a price.','help'));
+ return empty;
+}
+const pricesPane=createSearchPane({
+ input:$('query'),results:$('results'),status:$('count'),category:$('price-category'),categories:priceCategories,remember:()=>!example,
+ fields:r=>({title:r.name,category:priceCategory(r.category),tags:[...(r.tags||[]),branch(r.store)?.name,branch(r.store)?.street,branch(r.store)?.city,r.unit,r.shipping?'shipping':'']}),
+ renderItem:card,renderEmpty:emptyPrices,onQuery:()=>{const n=Number(!!$('price-category').value)+Number($('shipping').checked);$('filter-count').textContent=n?'('+n+')':'';}
+});
+function render(){
+ const scope=new Set(activeStores().filter(b=>on.has(b.id)).map(b=>b.id));
+ $('results-title').textContent=example?'Bread example':'Your entries';
+ pricesPane.setData(selectRows(example?DEMO:rows,{search:'',stores:scope,shipping:$('shipping').checked,sort:$('sort').value}));
+}
+
+/* RESOURCE_DATA: independent directory of external destinations, no live inventory. */
+const resources=[
+ {title:'Walmart',category:'Grocery stores',tags:['groceries','bread','local store'],url:'https://www.walmart.com/'},
+ {title:'Dollar General',category:'Grocery stores',tags:['groceries','bread','local store'],url:'https://www.dollargeneral.com/'},
+ {title:'Five Below',category:'Discount stores',tags:['variety','toys','local store'],url:'https://locations.fivebelow.com/'},
+ {title:'Ollie’s weekly flyer',category:'Flyers & deals',tags:['ollies','deals','flyer'],url:'https://www.ollies.com/pages/current-flyer'},
+ {title:'ALDI',category:'Grocery stores',tags:['groceries','bread','weekly deals'],url:'https://www.aldi.us/'},
+ {title:'Dollar Tree',category:'Discount stores',tags:['variety','groceries','local store'],url:'https://www.dollartree.com/'},
+ {title:'7 Brew menu',category:'Coffee menus',tags:['coffee','drinks','7brew'],url:'https://7brew.com/'},
+ {title:'Sam’s Club',category:'Grocery stores',tags:['sams club','warehouse','groceries','bread'],url:'https://www.samsclub.com/'},
+ {title:'Dutch Bros menu',category:'Coffee menus',tags:['coffee','drinks'],url:'https://www.dutchbros.com/'}
+];
+function resourceCard(r){
+ const li=node('li',undefined,'resource-entry'), href=url(r.url);
+ li.append(href?anchor(r.title,href):node('strong',r.title),node('p',[r.category,...r.tags].filter(Boolean).join(' · '),'help'));
+ if(r.description)li.append(node('p',r.description,'help'));
+ return li;
+}
+/* LOOKUP_SOURCES: only include automatic sort flags confirmed for the retailer's search. */
+const LOOKUP_SOURCES=Object.freeze({
+ web:{mode:'google',label:'Open Google results',hint:'Opens in a new tab. Choose a store to check its price.'},
+ shopping:{mode:'shopping',label:'Open Google Shopping',hint:'Use Shopping’s price filters. Confirm the price with the retailer.'},
+ walmart:{mode:'store',href:'https://www.walmart.com/search',term:'q',sortLow:'price_low',label:'Open Walmart results',hint:'Check the Walmart location on the results page.'},
+ dg:{mode:'store',href:'https://www.dollargeneral.com/product-search',term:'q',fixed:{productSearchedMode:'manual'},label:'Open Dollar General results',hint:'On Dollar General, choose your store, then Sort → Price: Low to High.'},
+ five:{mode:'google',domain:'fivebelow.com',label:'Search Five Below',page:'https://www.fivebelow.com/categories/shop-by-price',pageLabel:'Shop by price',hint:'Use Five Below’s price sort on its Shop by Price page.'},
+ ollies:{mode:'page',href:'https://www.ollies.com/pages/current-flyer',label:'Open Ollie’s flyer',hint:'Weekly deals, not a searchable list of local stock.'},
+ aldi:{mode:'google',domain:'aldi.us',label:'Search ALDI',page:'https://www.aldi.us/store/aldi/pages/weekly-specials',pageLabel:'Weekly specials',hint:'Confirm the price with your ALDI location.'},
+ tree:{mode:'store',href:'https://www.dollartree.com/searchresults',term:'Ntt',label:'Open Dollar Tree results',hint:'Use Dollar Tree’s own sort and check whether the price is per item or per case.'},
+ brew:{mode:'page',href:'https://7brew.com/menu',label:'Open 7 Brew menu',hint:'Menu only. Confirm prices at your stand.'},
+ sams:{mode:'store',href:'https://www.samsclub.com/search',term:'q',sortLow:'price_low',label:'Open Sam’s Club results',hint:'Check club selection and package size before comparing.'},
+ dutch:{mode:'page',href:'https://www.dutchbros.com/menu/',label:'Open Dutch Bros menu',hint:'Menu only. Confirm prices at your shop.'}
+});
+function lookupURL(source,query,sort){
+ if(source.mode==='page')return source.href;
+ if(!query)return '';
+ if(source.mode==='store'){
+  const u=new URL(source.href);u.searchParams.set(source.term,query);
+  for(const [key,value] of Object.entries(source.fixed||{}))u.searchParams.set(key,value);
+  if(source.sortLow&&sort==='low')u.searchParams.set('sort',source.sortLow);
+  return u.href;
+ }
+ const u=new URL('https://www.google.com/search');u.searchParams.set('q',(source.domain?'site:'+source.domain+' ':'')+query);
+ if(source.mode==='shopping')u.searchParams.set('tbm','shop');
+ return u.href;
+}
+function updateLookup(query=$('resource-query').value.trim()){
+ const out=$('online-action'),key=$('lookup-scope').value;
+ const source=Object.hasOwn(LOOKUP_SOURCES,key)?LOOKUP_SOURCES[key]:LOOKUP_SOURCES.web;
+ const sort=$('lookup-sort');
+ $('online-sort-wrap').hidden=!source.sortLow;
+ $('lookup-hint').textContent=source.hint;
+ const href=url(lookupURL(source,query,sort.value));
+ out.replaceChildren();
+ if(href)out.append(anchor(source.label,href));
+ else{const b=node('button','Search online','primary');b.type='button';b.disabled=true;out.append(b);}
+ const shortcut=$('lookup-shortcut');shortcut.replaceChildren();shortcut.hidden=!source.page;
+ if(source.page){const link=url(source.page);if(link)shortcut.append(anchor(source.pageLabel,link));}
+}
+
+const resourcesPane=createSearchPane({
+ input:$('resource-query'),results:$('resource-results'),status:$('resource-count'),category:$('resource-category'),items:resources,
+ fields:r=>r,renderItem:resourceCard,onQuery:updateLookup
+});
+$('lookup-scope').onchange=$('lookup-sort').onchange=()=>updateLookup();
+/* SEARCH_INDEX: same-folder JSON for hosted copies, or manual import for standalone. */
+const INDEX_KEY='scout-deal:search-index';
+const maxIndexBytes=500_000;
+const sayIndex=message=>{$('index-status').textContent=message;};
+function decodeSearchIndex(value){
+ const raw=Array.isArray(value)?value:value?.items;
+ if(!Array.isArray(raw)||!raw.length||raw.length>300)throw Error('Use a JSON index with 1–300 entries.');
+ return raw.map(row=>{
+  const title=text(row?.title,120), href=url(row?.url);
+  if(!title||!href)throw Error('Every entry needs a title and a valid HTTPS link.');
+  return {title,url:href,tags:cleanTags(row.tags),category:text(row.category,50)||'Other',description:text(row.description,300)};
+ });
+}
+let indexRun=0;
+async function initIndex(){
+ const version=++indexRun;
+ try{
+  const saved=localStorage.getItem(INDEX_KEY);
+  if(saved==='built-in')return;
+  if(saved){resourcesPane.setData(decodeSearchIndex(JSON.parse(saved)));sayIndex('Using your imported index.');return;}
+ }catch{}
+ if(!/^https?:$/.test(location.protocol))return;
+ try{
+  const response=await fetch('./search-index.json',{mode:'same-origin',credentials:'omit',redirect:'error'});
+  if(!response.ok)return;
+  const raw=await response.text();
+  if(raw.length>maxIndexBytes||indexRun!==version)return;
+  resourcesPane.setData(decodeSearchIndex(JSON.parse(raw)));
+  sayIndex('Loaded search-index.json.');
+ }catch{/* built-in links are still available */}
+}
+$('load-index').onclick=()=>$('index-file').click();
+$('index-file').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const version=++indexRun;
+ try{
+  if(file.size>maxIndexBytes)throw Error('Choose an index under 500 KB.');
+  const rows=decodeSearchIndex(JSON.parse(await file.text()));
+  if(indexRun!==version)return;
+  resourcesPane.setData(rows);
+  try{localStorage.setItem(INDEX_KEY,JSON.stringify(rows));sayIndex('Imported '+rows.length+' links into this browser.');}
+  catch{sayIndex('Imported for this session. This browser couldn’t save the index.');}
+ }catch(err){
+  if(indexRun===version)sayIndex(err instanceof SyntaxError?'Couldn’t read that JSON file.':err.message);
+ }
+};
+$('clear-index').onclick=()=>{
+ indexRun++;
+ resourcesPane.setData(resources);
+ try{localStorage.setItem(INDEX_KEY,'built-in');}catch{}
+ sayIndex('Using built-in links.');
+};
+initIndex();
+
+
+
+/* PHOTO */
+function exactProduct(raw){
+ const href=url(raw);if(!href)return null;
+ const u=new URL(href);
+ if(!u.port&&['dollargeneral.com','www.dollargeneral.com'].includes(u.hostname)&&/^\/p\/(?:[^/]+\/)?072250011372\/?$/.test(u.pathname))return EXACT_PRODUCTS['dg:072250011372'];
+ if(!u.port&&['walmart.com','www.walmart.com'].includes(u.hostname)&&/^\/ip\/(?:[^/]+\/)?10315752\/?$/.test(u.pathname))return EXACT_PRODUCTS['walmart:10315752'];
+ return null;
+}
+function setPhoto(v){if(!draft)return;draft.photo=v;$('photo-state').hidden=!v;$('photo-text').textContent=v.startsWith('data:')?'Uploaded photo ready':'Photo link ready';}
+function formError(s){$('edit-error').textContent=s;$('edit-error').hidden=!s;}
+async function resizePhoto(file){
+ if(!file||file.size>18_000_000)throw Error('Choose a photo under 18 MB.');
+ const src=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=src;await img.decode();
+  const scale=Math.min(1,450/Math.max(img.naturalWidth,img.naturalHeight)), c=node('canvas');
+  c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+  const result=c.toDataURL('image/jpeg',.78);if(!safeImage(result))throw Error('This photo couldn’t be saved.');return result;
+ }finally{URL.revokeObjectURL(src);}
+}
+function editor(r){
+ photoJob++;draft={existing:r||null,photo:''};$('entry-details').open=false;$('price-save').disabled=false;$('price-form').reset();formError('');
+ const stores=activeStores(), picked=stores.find(b=>on.has(b.id))||stores[0];
+ options($('edit-store'),everything(),r?.store||picked.id);
+ $('editor-title').textContent=r?'Edit saved price':'Add a price';
+ $('edit-category').replaceChildren(...priceCategories.map(c=>new Option(c,c)));$('edit-category').value=priceCategory(r?.category);
+ $('edit-name').value=r?.name||$('query').value.trim();$('edit-tags').value=(r?.tags||[]).join(', ');$('edit-name').dataset.pristine=r?'':'1';
+ $('edit-price').value=r?.price??'';$('edit-size').value=r?.size??'';$('edit-unit').value=r?.unit||'oz';
+ $('edit-link').value=r?.link||'';$('edit-image').value=r?.image?.startsWith('https:')?r.image:'';
+ setPhoto(r?.image||'');$('edit-shipping').checked=r?.shipping||false;$('delete').hidden=!r;$('editor').showModal();
+ if(r)$('edit-price').focus();
+}
+
+/* OFFLINE_MAP_ROADS: OpenStreetMap contributors, ODbL. Generated by build-offline-map.py. */
+const OFFLINE_ROADS=[["residential","East Prospect Avenue",[[36.73841,-97.02861],[36.7383,-97.02829],[36.73831,-97.02783],[36.7383,-97.02721],[36.73831,-97.0271],[36.73838,-97.02609],[36.73837,-97.02552],[36.73837,-97.02489],[36.73837,-97.02391],[36.73836,-97.02283],[36.73836,-97.02266],[36.73837,-97.02101],[36.73838,-97.01921],[36.73838,-97.01768],[36.73839,-97.01744],[36.73839,-97.0169],[36.73842,-97.0137],[36.73842,-97.01081],[36.7384,-97.00608],[36.7384,-97.00483],[36.7384,-97.00446],[36.7384,-97.00207],[36.73833,-97.00031],[36.73835,-96.99605]]],["tertiary","East Prospect Avenue",[[36.73838,-97.04043],[36.73841,-97.04272],[36.73841,-97.04276],[36.73841,-97.04483],[36.73842,-97.04853]]],["secondary","Lake Road",[[36.7095,-97.06719],[36.7095,-97.06709],[36.70949,-97.0664],[36.70948,-97.06556]]],["secondary","West Hartford Avenue",[[36.72266,-97.09728],[36.72244,-97.09738],[36.72204,-97.09748],[36.72151,-97.09755],[36.72058,-97.09775],[36.72043,-97.0978],[36.72025,-97.09785],[36.72001,-97.09796],[36.71981,-97.09807],[36.71975,-97.09811],[36.71965,-97.09818],[36.71951,-97.0983],[36.71935,-97.09846],[36.71922,-97.09862],[36.71906,-97.09885],[36.71892,-97.0991],[36.7188,-97.09938],[36.71872,-97.09964],[36.71865,-97.09995],[36.71861,-97.10022],[36.7186,-97.10047],[36.71859,-97.10086],[36.71859,-97.10148],[36.71859,-97.10305],[36.71859,-97.1032]]],["secondary","West Highland Avenue",[[36.70975,-97.089],[36.70976,-97.08973],[36.70976,-97.08975],[36.70976,-97.09031],[36.70976,-97.09163],[36.70976,-97.0923],[36.70976,-97.09292],[36.70976,-97.09412],[36.70976,-97.09426],[36.70976,-97.09437],[36.70977,-97.09554],[36.70978,-97.09684],[36.70978,-97.09751],[36.70978,-97.0981],[36.70978,-97.09917],[36.70978,-97.10024],[36.70978,-97.1012],[36.70978,-97.10188],[36.70978,-97.10239],[36.70978,-97.10327]]],["secondary","North Waverly Street",[[36.704,-97.10328],[36.70716,-97.10324],[36.7076,-97.10324],[36.70807,-97.10323],[36.70853,-97.10324],[36.70978,-97.10327],[36.71072,-97.10325],[36.71167,-97.10322],[36.71216,-97.10322],[36.71429,-97.10321],[36.71434,-97.10321],[36.71482,-97.10321],[36.71634,-97.10318],[36.71701,-97.10318],[36.71729,-97.10318],[36.71835,-97.1032],[36.71843,-97.1032],[36.71859,-97.1032]]],["residential","Prospect Avenue",[[36.73877,-97.11184],[36.73877,-97.10857],[36.7388,-97.10316]]],["tertiary","East Bradley Avenue",[[36.73128,-97.06718],[36.73128,-97.0673],[36.73128,-97.06737],[36.73129,-97.06821],[36.73129,-97.06843],[36.73129,-97.06859],[36.7313,-97.06951],[36.7313,-97.06953],[36.7313,-97.07019],[36.73131,-97.07072],[36.73132,-97.07125],[36.73134,-97.07175],[36.73133,-97.07215],[36.73134,-97.07232],[36.73134,-97.07286],[36.73135,-97.07342],[36.73135,-97.07395],[36.73135,-97.07453],[36.73136,-97.07476],[36.73135,-97.07503],[36.73139,-97.07565],[36.7314,-97.07615],[36.7314,-97.07619],[36.73143,-97.07726],[36.73167,-97.07832]]],["residential","South 14th Street",[[36.6947,-97.06734],[36.69343,-97.06732],[36.69247,-97.06732],[36.69139,-97.06731]]],["tertiary","Waverly Street",[[36.7243,-97.10318],[36.72649,-97.10312],[36.72663,-97.10311],[36.72974,-97.10314],[36.72989,-97.10314],[36.7307,-97.10314],[36.73179,-97.10315],[36.73471,-97.10315],[36.7388,-97.10316]]],["tertiary","Lucas Street",[[36.68064,-97.07637],[36.68077,-97.07637],[36.6809,-97.07639],[36.68103,-97.07643],[36.68113,-97.07649],[36.68127,-97.07659],[36.68143,-97.07676],[36.68152,-97.07689],[36.6816,-97.07698],[36.68169,-97.07706],[36.68186,-97.07717],[36.68195,-97.07724],[36.68263,-97.07775],[36.6841,-97.07878],[36.68478,-97.07923],[36.68521,-97.07953],[36.68577,-97.07992],[36.68597,-97.08005],[36.68628,-97.08019],[36.6866,-97.08035]]],["tertiary","North Ash Street",[[36.72588,-97.09499],[36.72669,-97.09499],[36.72684,-97.09499],[36.72748,-97.09492],[36.7277,-97.09489],[36.72783,-97.09486],[36.72808,-97.0948],[36.72826,-97.09475],[36.7285,-97.09469],[36.72872,-97.09461],[36.72874,-97.0946],[36.72882,-97.09457],[36.72917,-97.09443],[36.72937,-97.09434],[36.72968,-97.09418],[36.73009,-97.09394],[36.73027,-97.09381],[36.73062,-97.09356],[36.73109,-97.09316],[36.73113,-97.09313],[36.73136,-97.09294],[36.73167,-97.09267],[36.73194,-97.09244],[36.73242,-97.09203],[36.73288,-97.09162],[36.73307,-97.09147],[36.7336,-97.09103],[36.73392,-97.09078],[36.73432,-97.09052],[36.73472,-97.09032],[36.73509,-97.09017],[36.73547,-97.09005],[36.73574,-97.09],[36.73596,-97.08996],[36.73637,-97.08993]]],["primary","North 14th Street",[[36.74145,-97.06723],[36.74157,-97.06723],[36.74257,-97.06723],[36.7428,-97.06725],[36.74299,-97.06724],[36.74395,-97.06724],[36.74402,-97.06723],[36.74436,-97.06723],[36.74516,-97.06724],[36.74544,-97.06724],[36.74552,-97.06724],[36.74587,-97.06725],[36.74642,-97.06724],[36.74669,-97.06724],[36.74726,-97.06722],[36.74769,-97.06722]]],["tertiary","North 5th Street",[[36.74587,-97.06725],[36.74589,-97.06847],[36.7459,-97.06866],[36.74592,-97.07031],[36.74594,-97.07116],[36.74595,-97.07194],[36.74595,-97.07203],[36.74596,-97.07286],[36.74597,-97.07342],[36.746,-97.07365],[36.74612,-97.07418]]],["tertiary","South Waverly Street",[[36.68083,-97.10337],[36.68685,-97.10334],[36.68739,-97.10334],[36.68792,-97.10334],[36.68838,-97.10334],[36.68927,-97.10334],[36.68947,-97.10334],[36.69074,-97.10333],[36.69452,-97.10331]]],["tertiary","East South Avenue",[[36.69524,-97.08412],[36.69524,-97.08352],[36.69524,-97.08285],[36.69523,-97.08198],[36.69522,-97.08158]]],["tertiary","East South Avenue",[[36.69511,-97.06327],[36.69511,-97.0645],[36.69512,-97.06575],[36.69513,-97.06637]]],["tertiary","South 4th Street",[[36.6866,-97.08035],[36.68695,-97.0805],[36.68708,-97.08053],[36.6872,-97.08054],[36.68896,-97.08053],[36.6899,-97.08049],[36.69103,-97.08045],[36.69209,-97.0804],[36.69313,-97.08035],[36.69417,-97.08031],[36.6951,-97.08027],[36.69521,-97.08026],[36.69533,-97.08026],[36.69627,-97.08022],[36.69729,-97.08017],[36.69835,-97.08011],[36.69939,-97.08006],[36.70043,-97.08005],[36.70148,-97.08003],[36.70207,-97.08002],[36.70252,-97.08],[36.70271,-97.07999],[36.70278,-97.07999],[36.70292,-97.07998],[36.70305,-97.07997],[36.70346,-97.07995],[36.70359,-97.07994]]],["secondary","",[[36.69525,-97.10458],[36.69533,-97.10512],[36.69519,-97.1064],[36.69501,-97.10747],[36.69475,-97.10843],[36.69435,-97.10943],[36.69387,-97.11038],[36.69276,-97.11219],[36.69167,-97.11396],[36.6908,-97.11554],[36.69028,-97.11665],[36.68973,-97.11812],[36.68962,-97.1185]]],["secondary","West Grand Avenue",[[36.70369,-97.08381],[36.7037,-97.08392],[36.7037,-97.08396],[36.70372,-97.08502],[36.70372,-97.08509],[36.70373,-97.08514],[36.70374,-97.08537],[36.70374,-97.08548],[36.70377,-97.0867],[36.70379,-97.08799]]],["tertiary","Pecan Road",[[36.6978,-97.04944],[36.69952,-97.04941],[36.70219,-97.04937],[36.7039,-97.04938],[36.70541,-97.04937],[36.70871,-97.04937],[36.70884,-97.04936],[36.70901,-97.04936],[36.70916,-97.04936],[36.70934,-97.04936]]],["primary","North 14th Street",[[36.70329,-97.06728],[36.70339,-97.06728],[36.70343,-97.06728],[36.70408,-97.06728],[36.70474,-97.06728],[36.70618,-97.06727]]],["tertiary","West Broadway Avenue",[[36.70692,-97.08654],[36.70695,-97.08784],[36.70696,-97.0885],[36.70699,-97.08915],[36.707,-97.08982],[36.70703,-97.09043],[36.70705,-97.09177],[36.70708,-97.09241],[36.7071,-97.09304],[36.70712,-97.09426],[36.70714,-97.09492],[36.70716,-97.09555],[36.70717,-97.09621],[36.70718,-97.09685],[36.70718,-97.09751],[36.70718,-97.09757],[36.70718,-97.0981],[36.70718,-97.09865],[36.70718,-97.09902],[36.70718,-97.09924],[36.7072,-97.09937],[36.70723,-97.09951],[36.70727,-97.09966],[36.70736,-97.09983],[36.70745,-97.09998],[36.7075,-97.10008],[36.70776,-97.10062],[36.70791,-97.10094],[36.70798,-97.10122],[36.70801,-97.10145],[36.70803,-97.10168],[36.70804,-97.10194],[36.70804,-97.1023],[36.70804,-97.10261],[36.70804,-97.10291],[36.70807,-97.10323]]],["residential","East Hartford Avenue",[[36.72389,-97.0323],[36.7239,-97.0365],[36.72391,-97.03673],[36.72388,-97.04017],[36.72388,-97.0407],[36.72387,-97.04103]]],["secondary","East Hartford Avenue",[[36.72406,-97.06817],[36.72406,-97.0684],[36.72406,-97.06996],[36.72406,-97.0704],[36.72407,-97.0709],[36.72408,-97.07178],[36.72411,-97.0723],[36.72411,-97.07287],[36.72412,-97.07341],[36.72412,-97.07395],[36.72413,-97.07409],[36.72413,-97.07451],[36.72412,-97.07468],[36.72413,-97.07506],[36.72413,-97.07521],[36.72413,-97.07564],[36.72412,-97.07579],[36.72414,-97.0763],[36.72415,-97.0767],[36.72415,-97.07719],[36.72415,-97.07732],[36.72415,-97.07748]]],["residential","West Prospect Avenue",[[36.73876,-97.09679],[36.73876,-97.09646],[36.73876,-97.09624],[36.73875,-97.09531],[36.73875,-97.0944],[36.73875,-97.0943]]],["tertiary","South Avenue",[[36.69548,-97.05228],[36.69531,-97.05256],[36.69523,-97.05271],[36.69515,-97.05287],[36.69507,-97.0531],[36.695,-97.05349],[36.69498,-97.05394],[36.69501,-97.05591],[36.69504,-97.05813],[36.69505,-97.05871],[36.69511,-97.06327]]],["tertiary","West South Avenue",[[36.69524,-97.08412],[36.69524,-97.08419],[36.69525,-97.08568]]],["residential","East Grand Avenue",[[36.70327,-97.06454],[36.70327,-97.06522],[36.70327,-97.0654],[36.70328,-97.066],[36.70328,-97.06609],[36.70329,-97.06716],[36.70329,-97.06721],[36.70329,-97.06728]]],["tertiary","East Central Avenue",[[36.70224,-97.06728],[36.70224,-97.06747],[36.70225,-97.06831],[36.70227,-97.06964],[36.70229,-97.07027],[36.7023,-97.07094],[36.70233,-97.07224],[36.70236,-97.07352],[36.70239,-97.07482],[36.70241,-97.07545],[36.70241,-97.07579],[36.70242,-97.07611],[36.70246,-97.0774],[36.70249,-97.07871],[36.7025,-97.07921],[36.7025,-97.07932],[36.70251,-97.07946],[36.70252,-97.07974],[36.70252,-97.08],[36.70254,-97.08064],[36.70256,-97.08129],[36.70257,-97.08193],[36.70259,-97.08257],[36.7026,-97.08321],[36.70262,-97.08384]]],["tertiary","L A Cann Drive",[[36.71295,-97.02904],[36.71295,-97.02814],[36.71303,-97.02751],[36.71315,-97.02708],[36.71336,-97.02686],[36.71362,-97.02665],[36.71411,-97.02638],[36.71491,-97.02629],[36.71609,-97.02612],[36.71635,-97.02609],[36.71695,-97.02597],[36.71757,-97.02585],[36.71829,-97.02565],[36.71915,-97.02466],[36.71924,-97.02452],[36.71963,-97.02384]]],["secondary","North 1st Street",[[36.70486,-97.08375],[36.70583,-97.08372],[36.70685,-97.08368],[36.70789,-97.08364],[36.70893,-97.0836],[36.70938,-97.08358]]],["trunk","East Harding Road",[[36.68045,-97.05983],[36.68051,-97.06755]]],["tertiary","North 7th Street",[[36.70351,-97.07608],[36.70402,-97.07606],[36.70456,-97.07604],[36.70509,-97.07602],[36.70561,-97.07599],[36.70665,-97.07596],[36.7077,-97.07591],[36.70946,-97.07586]]],["tertiary","North Pecan Road",[[36.73846,-97.04939],[36.73855,-97.04938],[36.73857,-97.04938],[36.73896,-97.04937],[36.73925,-97.04936],[36.74002,-97.04934],[36.74104,-97.04931],[36.74344,-97.04934],[36.74575,-97.04934],[36.74585,-97.04934],[36.74664,-97.04934],[36.74747,-97.04934],[36.74801,-97.04934],[36.74872,-97.04932],[36.74939,-97.04926],[36.75003,-97.04929],[36.75052,-97.04928],[36.75294,-97.0493],[36.75403,-97.04928],[36.75408,-97.04928],[36.75528,-97.04928],[36.75719,-97.04928],[36.75775,-97.04928],[36.75825,-97.04927],[36.76198,-97.04925],[36.76341,-97.04924],[36.76375,-97.04924],[36.76426,-97.04925],[36.76502,-97.04926],[36.76522,-97.04927],[36.76634,-97.04927],[36.76673,-97.04927],[36.76724,-97.04927]]],["tertiary","Ash Street",[[36.72282,-97.09497],[36.72251,-97.09495],[36.7221,-97.09495],[36.72195,-97.09495],[36.72183,-97.09493],[36.72168,-97.09487],[36.72153,-97.09481],[36.72137,-97.09473],[36.72124,-97.09466],[36.72105,-97.09454],[36.72088,-97.09444],[36.72076,-97.09436],[36.72068,-97.09432],[36.72055,-97.0943],[36.7204,-97.09426],[36.72025,-97.09423],[36.72009,-97.09422],[36.71996,-97.09422],[36.7198,-97.09422],[36.71962,-97.09423],[36.71941,-97.09422],[36.71925,-97.09423]]],["tertiary","Ash Street",[[36.7385,-97.08992],[36.73862,-97.08992],[36.73866,-97.08991],[36.73875,-97.08991]]],["primary","South 14th Street",[[36.70117,-97.06729],[36.70131,-97.06729],[36.70173,-97.06729],[36.70224,-97.06728]]],["primary","",[[36.68098,-97.07024],[36.68308,-97.07021],[36.68368,-97.07018],[36.68417,-97.0701],[36.68455,-97.07],[36.68493,-97.06987],[36.68544,-97.06964],[36.68589,-97.06938],[36.68783,-97.06802],[36.68813,-97.06781],[36.6884,-97.06763],[36.68869,-97.06749],[36.68915,-97.06729],[36.68953,-97.06717],[36.68985,-97.06708],[36.69027,-97.06703],[36.69074,-97.067],[36.6914,-97.06699],[36.69244,-97.06696]]],["tertiary","North Union Street",[[36.70374,-97.08537],[36.70385,-97.08537],[36.70388,-97.08536],[36.70428,-97.08535],[36.70467,-97.08534],[36.70479,-97.08533],[36.70492,-97.08532],[36.70583,-97.0853],[36.7066,-97.08526],[36.70677,-97.08525],[36.70688,-97.08525],[36.70699,-97.08525],[36.70793,-97.08524]]],["tertiary","West Brookfield Avenue",[[36.71861,-97.08523],[36.7186,-97.08363],[36.7186,-97.08357]]],["tertiary","South 1st Street",[[36.69524,-97.08412],[36.69634,-97.08412],[36.69742,-97.08407],[36.69845,-97.08404],[36.69947,-97.084],[36.70055,-97.08396],[36.70159,-97.08391],[36.70262,-97.08384],[36.70315,-97.08383],[36.70355,-97.08381],[36.70358,-97.08381],[36.70369,-97.08381]]],["tertiary","Kelley Avenue",[[36.69483,-97.051],[36.69525,-97.05138]]],["tertiary","",[[36.69242,-97.04897],[36.69309,-97.04949]]],["residential","South Prospect Road",[[36.68356,-97.03929],[36.68051,-97.03928]]],["tertiary","Kelly Avenue",[[36.68581,-97.02266],[36.68594,-97.02269],[36.68687,-97.02442],[36.6871,-97.02486],[36.68759,-97.02578],[36.68774,-97.02653],[36.68775,-97.02661],[36.68777,-97.02841],[36.68778,-97.02917],[36.68778,-97.02933],[36.68778,-97.0298],[36.68779,-97.0303],[36.6878,-97.03144]]],["tertiary","City View Road",[[36.69495,-97.04053],[36.69489,-97.04049],[36.69371,-97.0405],[36.69321,-97.04049],[36.69227,-97.04048],[36.69192,-97.04048],[36.69137,-97.04049],[36.6897,-97.04051],[36.68784,-97.04052],[36.68738,-97.04052],[36.68599,-97.04052],[36.68596,-97.04052],[36.68479,-97.04051],[36.68357,-97.04051],[36.68233,-97.0405],[36.68188,-97.0405],[36.68138,-97.0405],[36.68051,-97.0405],[36.68025,-97.0405],[36.67874,-97.04049],[36.67812,-97.04049],[36.67752,-97.04049],[36.67604,-97.04048],[36.67507,-97.04052],[36.67447,-97.04048],[36.67286,-97.04048],[36.67205,-97.04046],[36.66615,-97.04057]]],["tertiary","Big Snake Road",[[36.68054,-97.04945],[36.68074,-97.04945],[36.68078,-97.04946],[36.68149,-97.04946],[36.68378,-97.04946],[36.68433,-97.04945],[36.68594,-97.04948],[36.68606,-97.04947],[36.68896,-97.04949],[36.69016,-97.04949],[36.69153,-97.04947],[36.69177,-97.04947],[36.69188,-97.04945],[36.69197,-97.04941],[36.69208,-97.04935],[36.69217,-97.04928],[36.69226,-97.04919],[36.69242,-97.04897]]],["tertiary","Kelley Avenue",[[36.6878,-97.03144],[36.68782,-97.03375],[36.68783,-97.03597],[36.68783,-97.03603],[36.68784,-97.03744],[36.68784,-97.03827],[36.68784,-97.03909],[36.68784,-97.03942],[36.68784,-97.03951],[36.68784,-97.04052],[36.68787,-97.04296],[36.68788,-97.04332],[36.68791,-97.04362],[36.68797,-97.04393],[36.68805,-97.04426],[36.68815,-97.04456],[36.68829,-97.0449],[36.68846,-97.04525],[36.68858,-97.04546],[36.68872,-97.04567],[36.68883,-97.04581],[36.68898,-97.04598],[36.68956,-97.04652],[36.68971,-97.04665],[36.69054,-97.04736],[36.69242,-97.04897]]],["tertiary","Old River Road",[[36.6149,-97.02269],[36.61535,-97.0229],[36.61555,-97.02311],[36.61565,-97.02345],[36.61571,-97.0238],[36.61568,-97.03013],[36.61576,-97.03072],[36.61591,-97.03124],[36.61609,-97.03169],[36.61626,-97.03204],[36.61715,-97.03325],[36.61845,-97.03502],[36.61878,-97.03534],[36.62088,-97.03737],[36.62282,-97.03978],[36.62416,-97.04042],[36.6247,-97.04062],[36.62507,-97.04076],[36.62765,-97.0418],[36.62851,-97.04191],[36.62987,-97.04196],[36.63064,-97.04199],[36.63081,-97.04203],[36.63148,-97.04228],[36.63219,-97.04268],[36.63359,-97.04346],[36.63547,-97.04448],[36.63634,-97.04469],[36.63762,-97.04465],[36.63994,-97.04424],[36.6407,-97.04396],[36.64127,-97.04396],[36.64246,-97.0446],[36.64274,-97.04475],[36.64308,-97.04503],[36.64402,-97.0458],[36.645,-97.04704],[36.64635,-97.04873],[36.64681,-97.04918],[36.64734,-97.04941],[36.64784,-97.04949],[36.65164,-97.04943],[36.65823,-97.04946],[36.6662,-97.04941],[36.66953,-97.04942],[36.67254,-97.04943],[36.67288,-97.04943],[36.67295,-97.04943],[36.67532,-97.04943],[36.67688,-97.04943],[36.67852,-97.04943],[36.67869,-97.04944],[36.67935,-97.04944],[36.68001,-97.04944],[36.68054,-97.04945]]],["residential","West Grand Avenue",[[36.704,-97.10328],[36.70401,-97.10611],[36.704,-97.10779],[36.70401,-97.10841],[36.70401,-97.10969],[36.70401,-97.11098],[36.70401,-97.11163],[36.70401,-97.11232]]],["tertiary","East South Avenue",[[36.69515,-97.06801],[36.69515,-97.06861],[36.69515,-97.06927],[36.69515,-97.0699],[36.69516,-97.07044],[36.69516,-97.07116],[36.69517,-97.07185],[36.69518,-97.0725],[36.69518,-97.07315],[36.69518,-97.07379],[36.69519,-97.07446],[36.69519,-97.0751],[36.69519,-97.07572],[36.6952,-97.076]]],["secondary","South Waverly Street",[[36.69593,-97.10329],[36.69632,-97.10328],[36.69749,-97.10327],[36.69959,-97.10326],[36.70156,-97.10326],[36.70204,-97.10326],[36.70256,-97.10326],[36.70306,-97.10327],[36.70356,-97.10327],[36.704,-97.10328]]],["secondary","East Grand Avenue",[[36.70329,-97.06728],[36.70329,-97.06744],[36.70329,-97.06748],[36.7033,-97.06764],[36.70331,-97.06802],[36.70333,-97.06852],[36.70336,-97.06975],[36.7034,-97.07098],[36.70342,-97.07218],[36.70344,-97.07349],[36.70347,-97.07477],[36.70351,-97.07608]]],["tertiary","West South Avenue",[[36.69525,-97.09409],[36.6952,-97.09296],[36.6952,-97.09195],[36.69519,-97.09066],[36.69517,-97.08935]]],["trunk","",[[36.68043,-97.05795],[36.68042,-97.05866],[36.68041,-97.0597]]],["trunk","",[[36.68066,-97.08133],[36.68066,-97.08102],[36.68066,-97.08071],[36.68066,-97.08054]]],["trunk","",[[36.68077,-97.08749],[36.68076,-97.08644]]],["trunk","",[[36.68076,-97.08644],[36.68076,-97.08537]]],["trunk","",[[36.6808,-97.1013],[36.68083,-97.10145],[36.68083,-97.1017],[36.68083,-97.10193]]],["trunk","",[[36.68083,-97.10652],[36.68082,-97.10622],[36.68073,-97.10462],[36.68074,-97.10336]]],["trunk","",[[36.6808,-97.1013],[36.68078,-97.09617],[36.68078,-97.09419],[36.68077,-97.09209],[36.68077,-97.09103],[36.68077,-97.08749]]],["trunk","East Harding Road",[[36.68066,-97.08054],[36.68066,-97.0803],[36.68065,-97.07986],[36.68065,-97.07907],[36.68064,-97.07749]]],["primary","North 14th Street",[[36.74769,-97.06722],[36.74788,-97.06718],[36.74816,-97.06715],[36.74893,-97.06703]]],["primary","North 14th Street",[[36.7188,-97.06725],[36.71922,-97.06724],[36.72024,-97.06724],[36.72068,-97.06724]]],["primary","North 14th Street",[[36.72411,-97.06713],[36.72419,-97.06712],[36.72507,-97.06712],[36.72582,-97.06712],[36.72594,-97.06719]]],["primary","North 14th Street",[[36.7386,-97.06719],[36.73868,-97.06719],[36.73897,-97.0672]]],["primary","North 14th Street",[[36.72594,-97.06719],[36.72583,-97.06725],[36.72522,-97.06726],[36.72511,-97.06726],[36.7248,-97.06727]]],["primary","North 14th Street",[[36.70962,-97.0672],[36.7097,-97.06719],[36.70998,-97.0672],[36.71024,-97.0672]]],["primary","North 14th Street",[[36.71,-97.06733],[36.70973,-97.06734],[36.7097,-97.06734],[36.70962,-97.06734]]],["primary","North 14th Street",[[36.72594,-97.06719],[36.72626,-97.06719],[36.72642,-97.06718],[36.72653,-97.06718],[36.72676,-97.06718],[36.7269,-97.06718],[36.72717,-97.06719],[36.72727,-97.06719],[36.72748,-97.06719],[36.72775,-97.06719],[36.72808,-97.06718],[36.72811,-97.06718],[36.72833,-97.06718],[36.72861,-97.06719],[36.72888,-97.06719],[36.72905,-97.06719],[36.72907,-97.06719],[36.72954,-97.06719],[36.73007,-97.06721],[36.73034,-97.06721],[36.73061,-97.06723],[36.73079,-97.06724]]],["primary","North 14th Street",[[36.73953,-97.06726],[36.73974,-97.06726],[36.74026,-97.06727],[36.74036,-97.06727]]],["trunk","East Harding Road",[[36.68077,-97.07637],[36.68077,-97.07676],[36.68077,-97.07748],[36.68079,-97.08054],[36.68079,-97.08181]]],["trunk","East Harding Road",[[36.68047,-97.06768],[36.68047,-97.06791],[36.68048,-97.06841],[36.68053,-97.06959],[36.68054,-97.06966]]],["secondary","",[[36.68938,-97.11836],[36.68956,-97.11779],[36.69023,-97.1161],[36.69081,-97.11496],[36.69162,-97.11352],[36.69257,-97.11196],[36.69286,-97.11149],[36.69363,-97.11027],[36.6941,-97.10943],[36.69453,-97.10845],[36.69484,-97.1074],[36.69503,-97.10651],[36.69517,-97.10557],[36.69522,-97.10493],[36.69525,-97.10458]]],["secondary","",[[36.69525,-97.10458],[36.69525,-97.10372],[36.69525,-97.1033]]],["tertiary","West South Avenue",[[36.69525,-97.09409],[36.69526,-97.09452],[36.69526,-97.0961],[36.69526,-97.09812],[36.69526,-97.09881],[36.69527,-97.09951],[36.69527,-97.10103],[36.69527,-97.1023],[36.69526,-97.10267]]],["tertiary","West South Avenue",[[36.69531,-97.09195],[36.6953,-97.09295],[36.69527,-97.09352],[36.69525,-97.09409]]],["primary","North 14th Street",[[36.74893,-97.06721],[36.74819,-97.0673],[36.74789,-97.0673],[36.74769,-97.06722]]],["primary","",[[36.67923,-97.07031],[36.6795,-97.07028],[36.67995,-97.07026],[36.6801,-97.07026]]],["primary","",[[36.67851,-97.0704],[36.67867,-97.07035],[36.67889,-97.07031],[36.67923,-97.07031]]],["primary","",[[36.67923,-97.07031],[36.67897,-97.07043],[36.6787,-97.07053],[36.67852,-97.07059]]],["primary","",[[36.67631,-97.07218],[36.67613,-97.07232],[36.6757,-97.07263],[36.67517,-97.07302],[36.67453,-97.07349],[36.67354,-97.07422],[36.67314,-97.07451],[36.67284,-97.07473],[36.67258,-97.0749],[36.67222,-97.07511],[36.6719,-97.07529],[36.67154,-97.07548],[36.67121,-97.07564],[36.67085,-97.07579],[36.67042,-97.07596],[36.67003,-97.07609],[36.66966,-97.0762],[36.66928,-97.07629],[36.66887,-97.07639],[36.66842,-97.07646],[36.668,-97.07652],[36.66757,-97.07657],[36.66719,-97.07658],[36.66631,-97.0766],[36.66456,-97.07663],[36.66305,-97.07661],[36.65706,-97.0766],[36.65353,-97.07659],[36.65312,-97.07659],[36.65187,-97.07651],[36.65056,-97.07638],[36.64889,-97.07617],[36.64847,-97.07613],[36.64811,-97.07609],[36.64798,-97.07608],[36.6477,-97.07606],[36.64716,-97.07604],[36.6465,-97.07603],[36.64613,-97.07603],[36.6446,-97.07602],[36.64431,-97.07602],[36.64382,-97.07602],[36.63733,-97.07603],[36.63363,-97.07603],[36.63291,-97.07602],[36.63138,-97.07602],[36.63014,-97.07602],[36.62285,-97.07602]]],["primary","",[[36.67621,-97.0719],[36.6768,-97.07145],[36.67747,-97.07095],[36.67786,-97.07074],[36.67827,-97.0705],[36.67851,-97.0704]]],["primary","",[[36.67852,-97.07059],[36.67842,-97.07068],[36.67838,-97.07071],[36.67822,-97.0708],[36.67806,-97.0709],[36.67692,-97.07172],[36.67631,-97.07218]]],["tertiary","North Union Street",[[36.74033,-97.08526],[36.74248,-97.08529],[36.74592,-97.0853],[36.74679,-97.08531],[36.7495,-97.0853],[36.75003,-97.08533],[36.7532,-97.08529],[36.75771,-97.08528],[36.75987,-97.08528],[36.76746,-97.08533],[36.77314,-97.08525],[36.77456,-97.08525],[36.77479,-97.08525],[36.77668,-97.08525],[36.7819,-97.08524],[36.78357,-97.08524],[36.78413,-97.08524],[36.78551,-97.08523],[36.78605,-97.08523],[36.78709,-97.08523],[36.78909,-97.08523],[36.7965,-97.08529],[36.80047,-97.08525],[36.80089,-97.08525],[36.80595,-97.08516],[36.8107,-97.08527],[36.81488,-97.08515],[36.81779,-97.08516],[36.81942,-97.08517],[36.82539,-97.08519],[36.83992,-97.08517],[36.84352,-97.0852],[36.8441,-97.08521],[36.84532,-97.08524],[36.84728,-97.08521],[36.85428,-97.08526],[36.85788,-97.08524],[36.86769,-97.08521],[36.86876,-97.0852],[36.87071,-97.0852],[36.87503,-97.08519],[36.87558,-97.08519],[36.88268,-97.08513],[36.88321,-97.0851],[36.88875,-97.08509],[36.89356,-97.08505],[36.89554,-97.08503],[36.89764,-97.08499],[36.90023,-97.08501],[36.90044,-97.08501],[36.90053,-97.08501],[36.90149,-97.08502],[36.90166,-97.08505],[36.90183,-97.08512],[36.90281,-97.08539],[36.90298,-97.08542],[36.90311,-97.0854],[36.90319,-97.08538],[36.90327,-97.08534],[36.90358,-97.0851],[36.90373,-97.08501],[36.90388,-97.08497],[36.90405,-97.08495],[36.90655,-97.08496],[36.91206,-97.08491],[36.92658,-97.0848],[36.93517,-97.08475],[36.94135,-97.08472]]],["tertiary","North Union Street",[[36.70963,-97.08523],[36.71006,-97.08524]]],["secondary","East Highland Avenue",[[36.70968,-97.0797],[36.70969,-97.08034],[36.70971,-97.08098],[36.70971,-97.08164]]],["secondary","East Grand Avenue",[[36.70351,-97.07608],[36.70353,-97.07735],[36.70355,-97.07852],[36.70355,-97.07867],[36.70355,-97.07879],[36.70359,-97.07982],[36.70359,-97.07994],[36.7036,-97.08007],[36.70362,-97.0811],[36.70363,-97.08123],[36.70363,-97.08136],[36.70366,-97.0824],[36.70366,-97.08252],[36.70366,-97.08265],[36.70369,-97.08366],[36.70369,-97.08369],[36.70369,-97.08381]]],["secondary","West Grand Avenue",[[36.70379,-97.08799],[36.70383,-97.08929],[36.70386,-97.09059],[36.70388,-97.09188],[36.70392,-97.09318],[36.70392,-97.09341],[36.70394,-97.09407],[36.70394,-97.09429],[36.70398,-97.09559],[36.70398,-97.09688],[36.70398,-97.09816],[36.70398,-97.0988],[36.70399,-97.09909],[36.70399,-97.09948],[36.70399,-97.09997],[36.704,-97.10058],[36.704,-97.10089],[36.70399,-97.1015],[36.704,-97.10169],[36.704,-97.10249],[36.704,-97.10328]]],["secondary","East Highland Avenue",[[36.70963,-97.07513],[36.70963,-97.07555],[36.70963,-97.07585]]],["secondary","East Highland Avenue",[[36.70963,-97.07585],[36.70963,-97.07603],[36.70964,-97.07652]]],["secondary","East Highland Avenue",[[36.70962,-97.06734],[36.70962,-97.0674],[36.70962,-97.06807],[36.70957,-97.06834]]],["secondary","East Highland Avenue",[[36.70957,-97.06834],[36.70951,-97.06804],[36.70951,-97.06779],[36.7095,-97.06747],[36.7095,-97.0674],[36.7095,-97.06734]]],["secondary","East Highland Avenue",[[36.70962,-97.07324],[36.70962,-97.07348],[36.70962,-97.07358],[36.70962,-97.07368],[36.70963,-97.07385],[36.70963,-97.07412]]],["secondary","Lake Road",[[36.7096,-97.06646],[36.70961,-97.06706],[36.70961,-97.0671],[36.70962,-97.0672]]],["secondary","Lake Road",[[36.70934,-97.04936],[36.70934,-97.04924],[36.70934,-97.04888],[36.70934,-97.04867],[36.70935,-97.04773],[36.70934,-97.04751],[36.70941,-97.03799],[36.70942,-97.03601],[36.70942,-97.03591],[36.70943,-97.03446],[36.70942,-97.03304],[36.70942,-97.03272],[36.70942,-97.03249],[36.70942,-97.03232],[36.70944,-97.03187],[36.70944,-97.03176],[36.70945,-97.03149],[36.70944,-97.03132]]],["secondary","Lake Road",[[36.70959,-97.0651],[36.7096,-97.06599],[36.7096,-97.06646]]],["secondary","Lake Road",[[36.70948,-97.06511],[36.70947,-97.06459],[36.70947,-97.06449],[36.70947,-97.06393]]],["secondary","Lake Road",[[36.7095,-97.06332],[36.70956,-97.06392]]],["tertiary","Monument Road",[[36.71048,-97.06559],[36.71091,-97.06529],[36.71152,-97.06483],[36.7118,-97.06461],[36.71259,-97.06402],[36.71346,-97.06334],[36.7145,-97.06255],[36.71497,-97.06219],[36.71512,-97.06209],[36.71523,-97.06205],[36.71534,-97.06204],[36.71552,-97.06203],[36.71568,-97.06204],[36.71609,-97.06198],[36.71662,-97.0619],[36.71685,-97.06187],[36.71869,-97.06174],[36.71879,-97.06181]]],["tertiary","North 7th Street",[[36.71015,-97.07585],[36.71137,-97.07582],[36.71138,-97.07582],[36.71301,-97.07581],[36.71414,-97.07581],[36.71511,-97.07581],[36.71524,-97.07581],[36.71578,-97.07581],[36.71587,-97.07581],[36.71592,-97.07581],[36.71688,-97.0758],[36.71797,-97.07579],[36.71863,-97.0758],[36.71873,-97.0758],[36.71914,-97.07579],[36.71966,-97.07578],[36.72071,-97.07579],[36.72169,-97.07579],[36.72272,-97.07579],[36.7229,-97.07579],[36.72412,-97.07579]]],["tertiary","Pioneer Woman Circle",[[36.71048,-97.06559],[36.71054,-97.06577],[36.71054,-97.06598],[36.71052,-97.06612],[36.71047,-97.06626],[36.71042,-97.06636],[36.71034,-97.06643],[36.71027,-97.06648],[36.71019,-97.06652],[36.7101,-97.06653],[36.71,-97.06654],[36.70988,-97.06651],[36.70976,-97.06646],[36.70965,-97.06645],[36.7096,-97.06646]]],["tertiary","Pioneer Woman Circle",[[36.70948,-97.06511],[36.70959,-97.0651]]],["tertiary","Pioneer Woman Circle",[[36.70959,-97.0651],[36.70966,-97.0651],[36.70972,-97.0651],[36.70991,-97.06517],[36.71012,-97.06528],[36.71031,-97.06536],[36.71042,-97.06547],[36.71048,-97.06559]]],["tertiary","South 7th Street",[[36.6952,-97.0764],[36.69616,-97.07636],[36.69719,-97.07632],[36.69825,-97.07627],[36.69929,-97.07623],[36.70034,-97.07619],[36.70138,-97.07615],[36.70242,-97.07611],[36.70296,-97.0761],[36.70351,-97.07608]]],["primary_link","",[[36.71042,-97.06636],[36.71039,-97.06658],[36.71039,-97.06674],[36.71043,-97.0669],[36.7105,-97.06703],[36.71053,-97.06712],[36.71055,-97.06723]]],["trunk","",[[36.68076,-97.08537],[36.68076,-97.08507],[36.68075,-97.0848]]],["trunk","",[[36.68075,-97.0848],[36.68075,-97.08355]]],["trunk","",[[36.68082,-97.11239],[36.68082,-97.11077],[36.68082,-97.11055],[36.68082,-97.11031],[36.68082,-97.11009],[36.68082,-97.10988],[36.68082,-97.10944],[36.68082,-97.1089],[36.68084,-97.10768],[36.68083,-97.10652]]],["secondary","North 5th Street",[[36.72484,-97.07869],[36.72462,-97.07869],[36.72428,-97.07869],[36.72424,-97.07869],[36.72416,-97.07869]]],["trunk","",[[36.68057,-97.02262],[36.68057,-97.02402],[36.68059,-97.02485],[36.68058,-97.0254],[36.68058,-97.02615],[36.68057,-97.02717],[36.68057,-97.02748],[36.68057,-97.02793],[36.68057,-97.02813],[36.68057,-97.02878],[36.68056,-97.0293],[36.68055,-97.03108]]],["tertiary","South Pine Street",[[36.69606,-97.08676],[36.6963,-97.08676],[36.69725,-97.08677],[36.69741,-97.08677],[36.69952,-97.08672],[36.70149,-97.08675],[36.70252,-97.08674],[36.70377,-97.0867]]],["secondary","North 5th Street",[[36.7379,-97.07454],[36.73748,-97.07455],[36.73729,-97.07455],[36.73695,-97.07457],[36.73663,-97.07459],[36.73645,-97.07462],[36.73639,-97.07463],[36.73607,-97.07473],[36.73565,-97.07496],[36.73527,-97.07516],[36.73499,-97.07534],[36.73493,-97.07538],[36.7345,-97.07582],[36.73432,-97.07598],[36.734,-97.07633],[36.73367,-97.07669],[36.73319,-97.07727],[36.73282,-97.0776],[36.73232,-97.07795],[36.73201,-97.07814],[36.73182,-97.07826],[36.73167,-97.07832],[36.73122,-97.07848],[36.73061,-97.07863],[36.73004,-97.07867],[36.72935,-97.07867],[36.72806,-97.07871],[36.72777,-97.07871]]],["tertiary","",[[36.69309,-97.04949],[36.69483,-97.051]]],["secondary","East Highland Avenue",[[36.70965,-97.07837],[36.70965,-97.07854],[36.70967,-97.07903],[36.70968,-97.0797]]],["residential","West Highland Avenue",[[36.70978,-97.10327],[36.70978,-97.10608],[36.70979,-97.10719],[36.70979,-97.10777],[36.70979,-97.1084],[36.7098,-97.10905],[36.70979,-97.10968],[36.7098,-97.11037],[36.7098,-97.11097],[36.7098,-97.11229],[36.70981,-97.11318],[36.70982,-97.12091]]],["trunk","",[[36.68053,-97.04793],[36.68054,-97.04945]]],["trunk","",[[36.68052,-97.04746],[36.68053,-97.04793]]],["trunk","",[[36.68055,-97.03108],[36.68054,-97.0315],[36.68055,-97.03384],[36.68055,-97.03436],[36.68055,-97.03476],[36.68055,-97.03483],[36.68055,-97.03489],[36.68055,-97.03512],[36.68054,-97.03571],[36.68054,-97.03626],[36.68053,-97.03676],[36.68053,-97.03685],[36.68053,-97.03744],[36.68052,-97.03802],[36.68052,-97.0387],[36.68051,-97.0392],[36.68051,-97.03928],[36.68051,-97.03948],[36.68051,-97.04017],[36.68051,-97.0405],[36.68051,-97.04166],[36.68051,-97.04226],[36.68052,-97.04247],[36.68051,-97.04301],[36.68051,-97.04318],[36.68051,-97.0433],[36.68051,-97.04379],[36.68051,-97.04426],[36.68051,-97.04475],[36.68051,-97.04482],[36.68051,-97.04555],[36.68051,-97.0457],[36.68051,-97.04606],[36.68051,-97.04617],[36.68051,-97.04687],[36.68051,-97.04728],[36.68052,-97.04746]]],["tertiary","South Waverly Street",[[36.69485,-97.10331],[36.69525,-97.1033]]],["tertiary","South Waverly Street",[[36.69452,-97.10331],[36.69485,-97.10331]]],["tertiary","South Waverly Street",[[36.68074,-97.10336],[36.68083,-97.10337]]],["primary","North 14th Street",[[36.71025,-97.06733],[36.71013,-97.06733],[36.71,-97.06733]]],["primary","North 14th Street",[[36.71024,-97.0672],[36.71055,-97.06723],[36.71072,-97.06729]]],["primary","North 14th Street",[[36.70962,-97.06734],[36.7095,-97.06734]]],["primary","North 14th Street",[[36.71072,-97.06729],[36.71053,-97.06731],[36.71025,-97.06733]]],["primary","North 14th Street",[[36.7095,-97.06734],[36.70943,-97.06734],[36.70887,-97.06734]]],["primary","North 14th Street",[[36.7095,-97.06719],[36.70962,-97.0672]]],["primary","North 14th Street",[[36.70898,-97.0672],[36.7094,-97.06719],[36.70943,-97.06719],[36.7095,-97.06719]]],["primary","North 14th Street",[[36.70884,-97.0672],[36.70898,-97.0672]]],["primary","North 14th Street",[[36.70866,-97.06727],[36.70884,-97.0672]]],["primary","North 14th Street",[[36.70887,-97.06734],[36.70866,-97.06727]]],["primary","North 14th Street",[[36.70826,-97.06726],[36.70866,-97.06727]]],["primary_link","",[[36.70826,-97.06726],[36.70847,-97.06712],[36.70859,-97.06704],[36.70873,-97.06694]]],["primary","North 14th Street",[[36.70618,-97.06727],[36.70669,-97.06726],[36.70751,-97.06728]]],["primary","North 14th Street",[[36.70751,-97.06728],[36.70807,-97.06726],[36.70826,-97.06726]]],["primary","South 14th Street",[[36.70224,-97.06728],[36.70317,-97.06728],[36.7032,-97.06728],[36.70329,-97.06728]]],["primary","South 14th Street",[[36.70021,-97.06729],[36.70117,-97.06729]]],["primary","South 14th Street",[[36.69909,-97.06729],[36.69938,-97.06729],[36.69966,-97.06729],[36.70021,-97.06729]]],["primary","South 14th Street",[[36.697,-97.06729],[36.69909,-97.06729]]],["primary","South 14th Street",[[36.69635,-97.06728],[36.69666,-97.0673],[36.697,-97.06729]]],["primary","South 14th Street",[[36.69568,-97.0672],[36.69598,-97.06724],[36.69635,-97.06728]]],["primary","South 14th Street",[[36.69542,-97.06715],[36.69568,-97.0672]]],["primary_link","",[[36.69542,-97.06715],[36.69531,-97.06723],[36.69526,-97.06729],[36.6952,-97.06737],[36.69514,-97.06748]]],["primary","South 14th Street",[[36.69514,-97.06711],[36.69542,-97.06715]]],["primary","South 14th Street",[[36.69453,-97.06701],[36.6949,-97.06707],[36.69514,-97.06711]]],["primary","",[[36.69244,-97.06696],[36.694,-97.06698],[36.69453,-97.06701]]],["secondary","East Hartford Avenue",[[36.72411,-97.06713],[36.72411,-97.06729]]],["secondary","East Hartford Avenue",[[36.72404,-97.06576],[36.72409,-97.06622],[36.7241,-97.06647],[36.7241,-97.06655]]],["secondary","East Hartford Avenue",[[36.72411,-97.06729],[36.72411,-97.06741],[36.7241,-97.06788],[36.72406,-97.06817]]],["secondary","East Hartford Avenue",[[36.72398,-97.06729],[36.72398,-97.06713]]],["secondary","East Hartford Avenue",[[36.72398,-97.06713],[36.72397,-97.06708],[36.72398,-97.06647],[36.72398,-97.06618],[36.72404,-97.06576]]],["primary","North 14th Street",[[36.7248,-97.06727],[36.72425,-97.06728],[36.72419,-97.06728],[36.72411,-97.06729]]],["primary","North 14th Street",[[36.72411,-97.06729],[36.72398,-97.06729]]],["secondary","East Hartford Avenue",[[36.7241,-97.06655],[36.7241,-97.06705],[36.7241,-97.06708],[36.72411,-97.06713]]],["secondary","East Hartford Avenue",[[36.72391,-97.04931],[36.72391,-97.04945],[36.72391,-97.05042],[36.72391,-97.05059],[36.72392,-97.05153],[36.72392,-97.05159],[36.72392,-97.05258],[36.72392,-97.05273],[36.72393,-97.05368],[36.72393,-97.05379],[36.72394,-97.05439],[36.72395,-97.05495],[36.72395,-97.05552],[36.72396,-97.05607],[36.72397,-97.05665],[36.72398,-97.05723],[36.72399,-97.05837],[36.72399,-97.05913],[36.724,-97.05972],[36.724,-97.06025],[36.72401,-97.06082],[36.72401,-97.06097],[36.72401,-97.06141],[36.72401,-97.06168],[36.72402,-97.06196],[36.72402,-97.06238],[36.72402,-97.06255],[36.72402,-97.06275],[36.72402,-97.06321],[36.72403,-97.06374],[36.72403,-97.06465],[36.72403,-97.06498],[36.72403,-97.06531],[36.72403,-97.06537],[36.72404,-97.06576]]],["primary","North 14th Street",[[36.72398,-97.06713],[36.72411,-97.06713]]],["secondary","East Hartford Avenue",[[36.72406,-97.06817],[36.724,-97.06789],[36.72399,-97.06745],[36.72399,-97.06742],[36.72398,-97.06729]]],["primary","North 14th Street",[[36.72398,-97.06729],[36.72391,-97.06728],[36.72314,-97.06728]]],["primary","North 14th Street",[[36.72337,-97.06712],[36.72387,-97.06713],[36.7239,-97.06713],[36.72398,-97.06713]]],["primary","North 14th Street",[[36.72317,-97.06714],[36.72337,-97.06712]]],["primary","North 14th Street",[[36.72314,-97.06728],[36.72271,-97.06727],[36.72247,-97.06723]]],["primary","North 14th Street",[[36.72247,-97.06723],[36.7227,-97.06716],[36.72285,-97.06714],[36.72307,-97.06714],[36.72317,-97.06714]]],["primary","North 14th Street",[[36.72068,-97.06724],[36.72089,-97.06724],[36.72225,-97.06723],[36.72247,-97.06723]]],["primary","North 14th Street",[[36.71688,-97.06724],[36.7188,-97.06725]]],["primary","North 14th Street",[[36.71464,-97.06725],[36.71545,-97.06725],[36.71602,-97.06725],[36.71688,-97.06724]]],["primary","North 14th Street",[[36.71406,-97.06725],[36.71464,-97.06725]]],["primary","North 14th Street",[[36.71278,-97.06726],[36.71281,-97.06726],[36.71297,-97.06725],[36.71406,-97.06725]]],["primary","North 14th Street",[[36.71181,-97.06727],[36.71197,-97.06726],[36.71209,-97.06726],[36.71225,-97.06726],[36.71278,-97.06726]]],["primary","North 14th Street",[[36.71081,-97.06729],[36.71101,-97.06729],[36.71131,-97.06728],[36.7116,-97.06727],[36.7117,-97.06727],[36.71181,-97.06727]]],["primary","North 14th Street",[[36.71072,-97.06729],[36.71081,-97.06729]]],["trunk","East Harding Road",[[36.68047,-97.06768],[36.68042,-97.06754]]],["trunk","East Harding Road",[[36.68042,-97.06754],[36.68035,-97.05982]]],["trunk","East Harding Road",[[36.68035,-97.05982],[36.68041,-97.0597]]],["trunk","East Harding Road",[[36.68051,-97.06755],[36.68047,-97.06768]]],["trunk","",[[36.68041,-97.0597],[36.68045,-97.05983]]],["secondary","East Highland Avenue",[[36.70964,-97.07652],[36.70964,-97.07753],[36.70965,-97.07818],[36.70965,-97.07837]]],["tertiary","North 7th Street",[[36.70946,-97.07586],[36.70952,-97.07586],[36.70963,-97.07585]]],["tertiary","North 7th Street",[[36.70963,-97.07585],[36.70985,-97.07585],[36.71015,-97.07585]]],["secondary","East Highland Avenue",[[36.70963,-97.07412],[36.70964,-97.07455]]],["secondary","East Highland Avenue",[[36.70964,-97.07455],[36.70963,-97.07513]]],["secondary","East Highland Avenue",[[36.70961,-97.07239],[36.70962,-97.07285],[36.70962,-97.07305],[36.70962,-97.07324]]],["secondary","East Highland Avenue",[[36.70959,-97.07079],[36.7096,-97.07135],[36.7096,-97.07199]]],["secondary","East Highland Avenue",[[36.70958,-97.06991],[36.70958,-97.07019],[36.70959,-97.07035],[36.70959,-97.07079]]],["secondary","East Highland Avenue",[[36.70958,-97.06957],[36.70958,-97.06991]]],["secondary","East Highland Avenue",[[36.70957,-97.06834],[36.70958,-97.06897],[36.70958,-97.06957]]],["secondary","East Highland Avenue",[[36.7095,-97.06734],[36.7095,-97.06719]]],["secondary","East Highland Avenue",[[36.70962,-97.0672],[36.70962,-97.06734]]],["secondary","East Prospect Avenue",[[36.7384,-97.04966],[36.73839,-97.04954],[36.73839,-97.04951],[36.73839,-97.04939]]],["tertiary","East Prospect Avenue",[[36.73842,-97.04853],[36.73845,-97.04879],[36.73846,-97.04922],[36.73846,-97.04926],[36.73846,-97.04939]]],["secondary","East Prospect Avenue",[[36.73847,-97.0578],[36.73849,-97.05879],[36.73844,-97.05942],[36.73845,-97.06054],[36.73846,-97.06169],[36.73848,-97.06386],[36.73853,-97.06567]]],["primary","",[[36.65706,-97.07637],[36.66116,-97.07638],[36.66305,-97.07638],[36.66445,-97.07638],[36.66631,-97.07635],[36.66679,-97.07636],[36.66727,-97.07633],[36.66763,-97.07632],[36.66818,-97.07626],[36.66875,-97.07617],[36.66926,-97.07605],[36.6697,-97.07593],[36.67032,-97.07573],[36.67083,-97.07553],[36.67138,-97.07529],[36.67213,-97.0749],[36.67283,-97.07446],[36.67367,-97.07384],[36.67621,-97.0719]]],["secondary","East Highland Avenue",[[36.7096,-97.07199],[36.70961,-97.07239]]],["secondary","Lake Road",[[36.70944,-97.03092],[36.70943,-97.03051],[36.70945,-97.02592],[36.70947,-97.02338],[36.70949,-97.02245],[36.70949,-97.02193],[36.70951,-97.02095],[36.7095,-97.01744],[36.70951,-97.01466],[36.70951,-97.01426],[36.70952,-97.01363]]],["secondary","Lake Road",[[36.70944,-97.03132],[36.70944,-97.03092]]],["tertiary","L A Cann Drive",[[36.713,-97.03144],[36.71298,-97.031],[36.71297,-97.03049],[36.71296,-97.02954]]],["tertiary","L A Cann Drive",[[36.71296,-97.02954],[36.71295,-97.02904]]],["primary","North 14th Street",[[36.73757,-97.06726],[36.73775,-97.0672],[36.73784,-97.0672]]],["secondary","East Prospect Avenue",[[36.73854,-97.06911],[36.73854,-97.06949],[36.73854,-97.06966],[36.73855,-97.07002],[36.73856,-97.07126],[36.73857,-97.0723],[36.73858,-97.07292],[36.73859,-97.07375],[36.73859,-97.07383]]],["primary","North 14th Street",[[36.73897,-97.06733],[36.73892,-97.06733],[36.73871,-97.06733],[36.73868,-97.06733],[36.7386,-97.06733]]],["secondary","East Prospect Avenue",[[36.73859,-97.06645],[36.73859,-97.06683],[36.7386,-97.06706],[36.7386,-97.06709],[36.7386,-97.06719]]],["trunk","",[[36.68086,-97.1051],[36.68091,-97.1064],[36.68091,-97.10815],[36.68092,-97.10881],[36.68092,-97.10983],[36.68094,-97.11142],[36.68096,-97.11239]]],["trunk","",[[36.68083,-97.10337],[36.68083,-97.10417],[36.68086,-97.1051]]],["trunk","",[[36.68074,-97.10336],[36.68074,-97.10299],[36.68074,-97.10278],[36.68074,-97.10219]]],["trunk_link","",[[36.68098,-97.07024],[36.68086,-97.07035],[36.68079,-97.07045],[36.68074,-97.07056],[36.6807,-97.07074],[36.68068,-97.07091]]],["trunk_link","",[[36.68055,-97.07058],[36.68048,-97.0705],[36.68044,-97.07044],[36.68038,-97.07039],[36.68028,-97.07032],[36.6801,-97.07026]]],["trunk_link","",[[36.6801,-97.07026],[36.68028,-97.07015],[36.68036,-97.07007],[36.68042,-97.06998],[36.68046,-97.06987],[36.68054,-97.06966]]],["trunk_link","",[[36.68054,-97.06966],[36.68067,-97.06989],[36.68074,-97.07001],[36.68083,-97.07011],[36.68091,-97.07019],[36.68098,-97.07024]]],["secondary","Lake Road",[[36.7095,-97.06332],[36.70949,-97.06269],[36.70949,-97.06204],[36.70949,-97.06194]]],["secondary","Lake Road",[[36.70947,-97.06393],[36.7095,-97.06332]]],["secondary","Lake Road",[[36.70956,-97.06392],[36.70958,-97.06459]]],["secondary","Lake Road",[[36.70958,-97.06459],[36.70959,-97.0651]]],["secondary","Lake Road",[[36.70948,-97.06556],[36.70948,-97.06511]]],["tertiary","East Hartford Avenue",[[36.72387,-97.04103],[36.72386,-97.04426],[36.72389,-97.04586],[36.7239,-97.04918],[36.72391,-97.04931]]],["tertiary","North Pecan Road",[[36.72391,-97.04931],[36.72402,-97.04932],[36.72426,-97.04932]]],["tertiary","North Pecan Road",[[36.72289,-97.04932],[36.72297,-97.04932],[36.72337,-97.04932],[36.72379,-97.04931],[36.72391,-97.04931]]],["tertiary","North Pecan Road",[[36.7225,-97.04932],[36.72289,-97.04932]]],["tertiary","North Pecan Road",[[36.7219,-97.04933],[36.7225,-97.04932]]],["tertiary","North Pecan Road",[[36.70961,-97.04936],[36.71149,-97.04935],[36.71203,-97.04932],[36.71269,-97.04932],[36.71304,-97.04933],[36.71335,-97.04932],[36.71343,-97.04931],[36.71397,-97.0493],[36.71428,-97.0493],[36.71484,-97.04926],[36.71531,-97.04923],[36.71534,-97.04923],[36.71565,-97.04923],[36.71601,-97.04924],[36.71638,-97.04925],[36.71668,-97.04929],[36.71689,-97.04935],[36.7171,-97.04937],[36.71736,-97.04937],[36.71802,-97.04934],[36.71808,-97.04934],[36.71939,-97.04926],[36.72025,-97.04922],[36.72096,-97.04915],[36.72107,-97.04914],[36.72115,-97.04916],[36.72128,-97.0492],[36.72147,-97.04927],[36.7216,-97.0493],[36.72171,-97.04932],[36.7219,-97.04933]]],["tertiary","North Pecan Road",[[36.73616,-97.04936],[36.73704,-97.04939]]],["secondary","East Prospect Avenue",[[36.73846,-97.04966],[36.73843,-97.0499]]],["secondary","East Prospect Avenue",[[36.73843,-97.0499],[36.7384,-97.04966]]],["secondary","East Prospect Avenue",[[36.73846,-97.04939],[36.73846,-97.04951],[36.73846,-97.04966]]],["tertiary","East Prospect Avenue",[[36.73839,-97.04939],[36.73839,-97.04925],[36.73838,-97.04878],[36.73842,-97.04853]]],["tertiary","North Pecan Road",[[36.73704,-97.04939],[36.73737,-97.0494]]],["tertiary","North Pecan Road",[[36.73737,-97.0494],[36.7379,-97.0494]]],["tertiary","North Pecan Road",[[36.7379,-97.0494],[36.73825,-97.04941],[36.73828,-97.0494],[36.73839,-97.04939]]],["tertiary","North Pecan Road",[[36.73839,-97.04939],[36.73846,-97.04939]]],["tertiary","North Pecan Road",[[36.72426,-97.04932],[36.72642,-97.04937],[36.72688,-97.04935],[36.72734,-97.04934],[36.72838,-97.04934],[36.72931,-97.04935],[36.72984,-97.04936],[36.73108,-97.04938],[36.73219,-97.04939],[36.733,-97.04939],[36.73388,-97.04938],[36.73394,-97.04938],[36.73438,-97.04939],[36.73616,-97.04936]]],["secondary","West Hartford Avenue",[[36.72422,-97.08611],[36.72422,-97.08572]]],["secondary","West Hartford Avenue",[[36.72433,-97.08613],[36.72431,-97.08637],[36.72425,-97.08741]]],["secondary","West Hartford Avenue",[[36.72425,-97.08741],[36.72422,-97.08611]]],["secondary","West Hartford Avenue",[[36.72422,-97.08519],[36.72422,-97.08503],[36.72421,-97.084]]],["secondary","West Hartford Avenue",[[36.72433,-97.08447],[36.72433,-97.08498],[36.72433,-97.08503],[36.72433,-97.08519]]],["secondary","West Hartford Avenue",[[36.72425,-97.08351],[36.72431,-97.08399]]],["secondary","West Hartford Avenue",[[36.72421,-97.084],[36.72425,-97.08351]]],["tertiary","North Union Street",[[36.72341,-97.08519],[36.72373,-97.08519]]],["tertiary","North Union Street",[[36.72433,-97.08519],[36.72441,-97.08519],[36.72445,-97.08519],[36.72472,-97.08519],[36.72484,-97.08519]]],["tertiary","North Union Street",[[36.72422,-97.08519],[36.72433,-97.08519]]],["secondary","West Hartford Avenue",[[36.72422,-97.08572],[36.72422,-97.0854],[36.72422,-97.08536],[36.72422,-97.08519]]],["secondary","West Hartford Avenue",[[36.72433,-97.08519],[36.72434,-97.08536],[36.72434,-97.08569],[36.72434,-97.08577],[36.72433,-97.08613]]],["secondary","West Hartford Avenue",[[36.72431,-97.08399],[36.72432,-97.08414],[36.72433,-97.08447]]],["tertiary","North Union Street",[[36.72373,-97.08519],[36.72379,-97.08519],[36.72411,-97.08519],[36.72414,-97.08519],[36.72422,-97.08519]]],["tertiary","North Union Street",[[36.72272,-97.08519],[36.72301,-97.08519],[36.72341,-97.08519]]],["tertiary","North Union Street",[[36.72261,-97.08519],[36.72272,-97.08519]]],["tertiary","North Union Street",[[36.72182,-97.08519],[36.72222,-97.08519],[36.72261,-97.08519]]],["tertiary","North Union Street",[[36.7217,-97.08519],[36.72182,-97.08519]]],["tertiary","North Union Street",[[36.71006,-97.08524],[36.71159,-97.08525],[36.71212,-97.08524],[36.71233,-97.08524],[36.71298,-97.08523],[36.71324,-97.08522],[36.71335,-97.08522],[36.71694,-97.08519],[36.71758,-97.08516],[36.71861,-97.08523],[36.71966,-97.08522],[36.7207,-97.08522],[36.72124,-97.0852],[36.7217,-97.08519]]],["tertiary","North Ash Street",[[36.72498,-97.09497],[36.72588,-97.09499]]],["tertiary","North Ash Street",[[36.72478,-97.09497],[36.72498,-97.09497]]],["tertiary","North Ash Street",[[36.72424,-97.09498],[36.72436,-97.09498],[36.72438,-97.09498],[36.72478,-97.09497]]],["tertiary","Ash Street",[[36.72362,-97.09497],[36.72282,-97.09497]]],["tertiary","Ash Street",[[36.72383,-97.09497],[36.72362,-97.09497]]],["tertiary","Ash Street",[[36.72424,-97.09498],[36.72411,-97.09498],[36.72409,-97.09498],[36.72383,-97.09497]]],["secondary","West Hartford Avenue",[[36.72396,-97.09602],[36.72378,-97.09633],[36.72365,-97.09653]]],["secondary","West Hartford Avenue",[[36.72365,-97.09653],[36.72351,-97.0967],[36.72338,-97.09683],[36.72321,-97.09698],[36.72304,-97.0971],[36.72286,-97.09719],[36.72266,-97.09728]]],["secondary","West Hartford Avenue",[[36.72424,-97.09498],[36.72422,-97.09513],[36.72421,-97.0952],[36.72417,-97.09538],[36.72413,-97.09554],[36.72408,-97.09571],[36.72396,-97.09602]]],["secondary","West Hartford Avenue",[[36.72426,-97.09427],[36.72426,-97.09478],[36.72426,-97.09483],[36.72424,-97.09498]]],["secondary","West Hartford Avenue",[[36.72426,-97.09413],[36.72426,-97.09427]]],["secondary","West Hartford Avenue",[[36.72426,-97.09338],[36.72426,-97.09359]]],["secondary","West Hartford Avenue",[[36.72426,-97.09359],[36.72426,-97.09413]]],["secondary","West Hartford Avenue",[[36.72425,-97.08741],[36.72425,-97.08743],[36.72426,-97.08802],[36.72426,-97.08816],[36.72425,-97.08869],[36.72425,-97.0893],[36.72425,-97.08992],[36.72425,-97.09005],[36.72424,-97.09055],[36.72423,-97.09087],[36.72424,-97.09121],[36.72424,-97.09179],[36.72424,-97.09188],[36.72423,-97.09269],[36.72426,-97.09305],[36.72426,-97.09338]]],["secondary","Lake Road",[[36.70949,-97.06194],[36.70948,-97.0612],[36.70948,-97.06067]]],["secondary","Lake Road",[[36.70948,-97.06067],[36.70947,-97.05971],[36.70947,-97.05956],[36.70946,-97.059]]],["secondary","West Highland Avenue",[[36.70971,-97.08802],[36.7097,-97.08774]]],["secondary","West Highland Avenue",[[36.70975,-97.08837],[36.70971,-97.08802]]],["secondary","West Highland Avenue",[[36.70972,-97.08662],[36.70974,-97.08628]]],["secondary","West Highland Avenue",[[36.70974,-97.08628],[36.70976,-97.08602]]],["secondary","West Highland Avenue",[[36.7097,-97.08774],[36.70969,-97.08753],[36.70969,-97.08722],[36.7097,-97.08688],[36.70972,-97.08662]]],["secondary","West Highland Avenue",[[36.70979,-97.08802],[36.70975,-97.08837]]],["secondary","West Highland Avenue",[[36.70988,-97.086],[36.70986,-97.08621]]],["secondary","West Highland Avenue",[[36.70986,-97.08621],[36.70985,-97.08625],[36.70984,-97.08644],[36.70983,-97.08656],[36.70981,-97.08691],[36.7098,-97.08739]]],["secondary","West Highland Avenue",[[36.7098,-97.08773],[36.70979,-97.08802]]],["secondary","West Highland Avenue",[[36.7098,-97.08739],[36.7098,-97.08773]]],["secondary","East Highland Avenue",[[36.70967,-97.08362],[36.70966,-97.08352]]],["secondary","West Highland Avenue",[[36.70974,-97.0842],[36.70969,-97.08377],[36.70969,-97.08376],[36.70967,-97.08362]]],["secondary","West Highland Avenue",[[36.70979,-97.08553],[36.7098,-97.08536],[36.70979,-97.0851],[36.70978,-97.08482],[36.70977,-97.08453],[36.70974,-97.0842]]],["secondary","West Highland Avenue",[[36.70979,-97.08352],[36.7098,-97.08362]]],["secondary","East Highland Avenue",[[36.70966,-97.0828],[36.70966,-97.08271],[36.70966,-97.08227]]],["secondary","East Highland Avenue",[[36.70978,-97.08302],[36.70979,-97.08338],[36.70979,-97.08342],[36.70979,-97.08352]]],["secondary","East Highland Avenue",[[36.70966,-97.08227],[36.70967,-97.08194]]],["secondary","East Highland Avenue",[[36.70967,-97.08194],[36.70971,-97.08164]]],["secondary","East Highland Avenue",[[36.70971,-97.08164],[36.70974,-97.08194]]],["secondary","East Highland Avenue",[[36.70974,-97.08194],[36.70976,-97.08227]]],["secondary","East Highland Avenue",[[36.70966,-97.08352],[36.70966,-97.08342],[36.70966,-97.08319],[36.70966,-97.08293],[36.70966,-97.0828]]],["secondary","East Highland Avenue",[[36.70976,-97.08227],[36.70977,-97.0824],[36.70978,-97.08272],[36.70978,-97.08302]]],["secondary","West Highland Avenue",[[36.70985,-97.08421],[36.70987,-97.08449],[36.70989,-97.08466],[36.7099,-97.08484],[36.70991,-97.08513],[36.70991,-97.08532],[36.70991,-97.08554]]],["tertiary","West Broadway Avenue",[[36.7069,-97.08588],[36.70692,-97.08654]]],["tertiary","West Broadway Avenue",[[36.70688,-97.08525],[36.7069,-97.08588]]],["tertiary","West Broadway Avenue",[[36.70685,-97.08368],[36.70685,-97.0838],[36.70685,-97.08436],[36.70687,-97.08484],[36.70687,-97.08489],[36.70688,-97.08525]]],["tertiary","North Union Street",[[36.70793,-97.08524],[36.70897,-97.08523]]],["tertiary","North Union Street",[[36.70897,-97.08523],[36.70963,-97.08523]]],["tertiary","North Union Street",[[36.73933,-97.08526],[36.74033,-97.08526]]],["secondary","North Union Street",[[36.73763,-97.08525],[36.73817,-97.08525]]],["secondary","North Union Street",[[36.73706,-97.08524],[36.73763,-97.08525]]],["secondary","North Union Street",[[36.73586,-97.08524],[36.73673,-97.08525]]],["secondary","North Union Street",[[36.73433,-97.08523],[36.73525,-97.08524],[36.73586,-97.08524]]],["secondary","North Union Street",[[36.73248,-97.08522],[36.73387,-97.08523],[36.73401,-97.08523],[36.73433,-97.08523]]],["secondary","North Union Street",[[36.72484,-97.08519],[36.72499,-97.0852],[36.72502,-97.0852],[36.72606,-97.08521],[36.72684,-97.08521],[36.72839,-97.08522],[36.72936,-97.08522],[36.73012,-97.08521],[36.73248,-97.08522]]],["secondary","East Prospect Avenue",[[36.7386,-97.07455],[36.7386,-97.07475],[36.7386,-97.07517]]],["secondary","East Prospect Avenue",[[36.73859,-97.07383],[36.7386,-97.07434],[36.7386,-97.07455]]],["tertiary","North 5th Street",[[36.73943,-97.07462],[36.73934,-97.07458],[36.73914,-97.07456],[36.73874,-97.07456],[36.7386,-97.07455]]],["secondary","North 5th Street",[[36.7386,-97.07455],[36.73845,-97.07454],[36.7379,-97.07454]]],["tertiary","North 5th Street",[[36.74612,-97.07418],[36.74412,-97.07487],[36.74385,-97.07494],[36.74367,-97.07495],[36.7433,-97.07491],[36.74306,-97.07489],[36.7428,-97.07491],[36.74173,-97.07506],[36.74065,-97.07508],[36.74035,-97.07508],[36.74005,-97.07497],[36.73943,-97.07462]]],["secondary","East Prospect Avenue",[[36.7386,-97.07517],[36.73863,-97.07602]]],["secondary","East Prospect Avenue",[[36.73863,-97.07602],[36.73863,-97.07622],[36.73864,-97.07705],[36.73866,-97.07793]]],["secondary","East Prospect Avenue",[[36.73866,-97.07793],[36.73866,-97.07833],[36.73867,-97.07948]]],["secondary","East Prospect Avenue",[[36.73867,-97.07948],[36.73868,-97.07974],[36.73871,-97.08261]]],["tertiary","West Prospect Avenue",[[36.73875,-97.08991],[36.73874,-97.08957]]],["residential","West Prospect Avenue",[[36.73875,-97.09055],[36.73875,-97.08991]]],["residential","West Prospect Avenue",[[36.73875,-97.0943],[36.73875,-97.09281],[36.73875,-97.09055]]],["tertiary","West Prospect Avenue",[[36.73874,-97.08957],[36.73874,-97.08887],[36.73874,-97.08667]]],["tertiary","Ash Street",[[36.7383,-97.08993],[36.7385,-97.08992]]],["tertiary","Ash Street",[[36.73637,-97.08993],[36.7383,-97.08993]]],["secondary","West Prospect Avenue",[[36.73876,-97.08442],[36.73875,-97.08408]]],["secondary","West Prospect Avenue",[[36.73875,-97.08408],[36.73874,-97.08379],[36.73871,-97.08261]]],["tertiary","West Prospect Avenue",[[36.73874,-97.08667],[36.7387,-97.08627]]],["tertiary","West Prospect Avenue",[[36.7388,-97.08627],[36.73874,-97.08667]]],["tertiary","West Prospect Avenue",[[36.73881,-97.08525],[36.73882,-97.08572]]],["tertiary","West Prospect Avenue",[[36.7387,-97.08596],[36.7387,-97.08572],[36.7387,-97.08545],[36.7387,-97.08525]]],["tertiary","North Union Street",[[36.73881,-97.08525],[36.73892,-97.08525],[36.73933,-97.08526]]],["secondary","North Union Street",[[36.7387,-97.08525],[36.73881,-97.08525]]],["secondary","North Union Street",[[36.73817,-97.08525],[36.73859,-97.08526],[36.7387,-97.08525]]],["secondary","North Union Street",[[36.73673,-97.08525],[36.73693,-97.08525],[36.73706,-97.08524]]],["tertiary","West Prospect Avenue",[[36.73882,-97.08572],[36.7388,-97.08627]]],["secondary","West Prospect Avenue",[[36.7387,-97.08525],[36.7387,-97.08489],[36.73876,-97.08481]]],["secondary","West Prospect Avenue",[[36.73876,-97.08481],[36.73881,-97.0849],[36.73881,-97.08504],[36.73881,-97.08525]]],["secondary","West Prospect Avenue",[[36.73876,-97.08481],[36.73876,-97.08442]]],["tertiary","West Prospect Avenue",[[36.7387,-97.08627],[36.7387,-97.08596]]],["trunk_link","",[[36.68074,-97.07229],[36.68063,-97.0723]]],["trunk_link","",[[36.68076,-97.07338],[36.68065,-97.07338]]],["trunk","East Harding Road",[[36.68064,-97.07637],[36.68065,-97.07338],[36.68065,-97.07277],[36.68063,-97.07233],[36.68063,-97.0723],[36.68062,-97.07168],[36.68059,-97.07124],[36.68056,-97.07092],[36.68055,-97.07058],[36.68053,-97.07041],[36.68057,-97.07026]]],["trunk_link","",[[36.68113,-97.07649],[36.681,-97.07651],[36.68093,-97.07654],[36.68085,-97.07661],[36.6808,-97.07669],[36.68077,-97.07676]]],["trunk","East Harding Road",[[36.68064,-97.07749],[36.68064,-97.07637]]],["trunk","East Harding Road",[[36.68057,-97.07026],[36.68064,-97.0704],[36.68068,-97.07091],[36.68072,-97.07169],[36.68074,-97.07229],[36.68076,-97.07338],[36.68077,-97.07637]]],["primary_link","",[[36.68079,-97.08294],[36.6807,-97.08294]]],["trunk","",[[36.68066,-97.08221],[36.68066,-97.08133]]],["trunk","",[[36.68075,-97.08355],[36.68071,-97.08326],[36.6807,-97.08294],[36.68066,-97.08221]]],["trunk","",[[36.68079,-97.08181],[36.68079,-97.08294],[36.68079,-97.08326],[36.68075,-97.08355]]],["trunk","",[[36.68083,-97.10193],[36.68083,-97.10238]]],["trunk","",[[36.68074,-97.10219],[36.68074,-97.10147],[36.6808,-97.1013]]],["trunk","",[[36.68083,-97.10238],[36.68083,-97.10256],[36.68083,-97.10337]]],["tertiary","North Waverly Street",[[36.71859,-97.1032],[36.71876,-97.1032],[36.71918,-97.1032],[36.71937,-97.1032],[36.72039,-97.1032],[36.72116,-97.10319],[36.72131,-97.10319],[36.72212,-97.10319],[36.72235,-97.10319],[36.72306,-97.10318],[36.72424,-97.10318],[36.7243,-97.10318]]],["secondary","East Prospect Avenue",[[36.73847,-97.05634],[36.73847,-97.0578]]],["secondary","East Prospect Avenue",[[36.73845,-97.05277],[36.73845,-97.05361]]],["secondary","East Prospect Avenue",[[36.73845,-97.05361],[36.73846,-97.05369],[36.73846,-97.05428]]],["secondary","East Prospect Avenue",[[36.73843,-97.0499],[36.73845,-97.05176],[36.73844,-97.05206],[36.73845,-97.05277]]],["secondary","East Prospect Avenue",[[36.73847,-97.05606],[36.73847,-97.05624],[36.73847,-97.05634]]],["secondary","East Prospect Avenue",[[36.73846,-97.05474],[36.73846,-97.05507],[36.73846,-97.05518],[36.73847,-97.05563],[36.73847,-97.05606]]],["secondary","North 5th Street",[[36.72273,-97.07869],[36.7222,-97.07869],[36.72171,-97.07869]]],["secondary","North 5th Street",[[36.72171,-97.07869],[36.7212,-97.07868],[36.72072,-97.07868]]],["secondary","North 5th Street",[[36.72072,-97.07868],[36.7202,-97.07868],[36.71968,-97.07868]]],["secondary","North 5th Street",[[36.71968,-97.07868],[36.71915,-97.07867],[36.71863,-97.07868]]],["secondary","North 5th Street",[[36.71863,-97.07868],[36.71811,-97.07867],[36.71759,-97.07863]]],["secondary","North 5th Street",[[36.71759,-97.07863],[36.71731,-97.07859],[36.717,-97.07853]]],["secondary","North 5th Street",[[36.717,-97.07853],[36.71692,-97.07851],[36.71662,-97.07845],[36.71627,-97.07839],[36.71589,-97.07836],[36.71588,-97.07836],[36.71556,-97.07835],[36.71519,-97.07834],[36.71517,-97.07834],[36.71511,-97.07834]]],["secondary","North 5th Street",[[36.71511,-97.07834],[36.71505,-97.07834],[36.71415,-97.07835]]],["secondary","North 5th Street",[[36.71415,-97.07835],[36.7133,-97.07836],[36.71293,-97.07836],[36.7121,-97.07836],[36.71148,-97.07836],[36.7098,-97.07837],[36.70965,-97.07837],[36.70955,-97.07838],[36.7088,-97.07841],[36.70776,-97.07847],[36.70672,-97.0785],[36.70568,-97.07854],[36.7047,-97.07862],[36.70462,-97.07862],[36.70453,-97.07862],[36.7041,-97.07864],[36.70366,-97.07867],[36.70355,-97.07867]]],["secondary","East Hartford Avenue",[[36.72417,-97.0799],[36.72418,-97.08032]]],["secondary","East Hartford Avenue",[[36.72417,-97.07924],[36.72417,-97.0799]]],["secondary","East Hartford Avenue",[[36.72416,-97.07869],[36.72416,-97.07882],[36.72416,-97.07888],[36.72417,-97.07924]]],["secondary","North 5th Street",[[36.72373,-97.07869],[36.72325,-97.07869],[36.72273,-97.07869]]],["secondary","East Hartford Avenue",[[36.72415,-97.07748],[36.72416,-97.07803],[36.72416,-97.07813]]],["secondary","East Hartford Avenue",[[36.72416,-97.07813],[36.72416,-97.07826],[36.72416,-97.07849],[36.72416,-97.07853],[36.72416,-97.07869]]],["secondary","East Hartford Avenue",[[36.72418,-97.08032],[36.72419,-97.08116],[36.72419,-97.08173],[36.72419,-97.08179],[36.7242,-97.08221],[36.72425,-97.08351]]],["secondary","North 5th Street",[[36.72777,-97.07871],[36.726,-97.07872]]],["secondary","North 5th Street",[[36.72542,-97.0787],[36.72484,-97.07869]]],["secondary","North 5th Street",[[36.72416,-97.07869],[36.72405,-97.07868],[36.72403,-97.07868],[36.72375,-97.07869],[36.72373,-97.07869]]],["secondary","North 5th Street",[[36.726,-97.07872],[36.72542,-97.0787]]],["secondary","Lake Road",[[36.70934,-97.04971],[36.70934,-97.04949],[36.70934,-97.04936]]],["tertiary","North Pecan Road",[[36.70934,-97.04936],[36.70943,-97.04936],[36.70961,-97.04936]]],["secondary","Lake Road",[[36.70946,-97.059],[36.70945,-97.05799],[36.70941,-97.05519],[36.7094,-97.05445],[36.70934,-97.05007],[36.70934,-97.04976],[36.70934,-97.04971]]],["secondary","West Highland Avenue",[[36.70991,-97.08554],[36.70989,-97.08587],[36.70988,-97.086]]],["secondary","West Highland Avenue",[[36.7098,-97.08362],[36.70981,-97.08376],[36.70985,-97.08421]]],["secondary","West Highland Avenue",[[36.70976,-97.08602],[36.70978,-97.08584],[36.70979,-97.08558],[36.70979,-97.08553]]],["trunk","",[[36.68057,-97.05404],[36.68058,-97.05437]]],["trunk","",[[36.68055,-97.05144],[36.68056,-97.0521]]],["trunk","",[[36.68055,-97.05128],[36.68055,-97.05144]]],["trunk","",[[36.68055,-97.05084],[36.68055,-97.05128]]],["trunk","",[[36.68054,-97.04945],[36.68054,-97.04979],[36.68054,-97.05001]]],["trunk","",[[36.68054,-97.05001],[36.68055,-97.05084]]],["trunk","",[[36.68058,-97.05437],[36.68056,-97.0553],[36.68043,-97.05795]]],["trunk","",[[36.68056,-97.0521],[36.68056,-97.05267],[36.68056,-97.0527],[36.68057,-97.05294],[36.68057,-97.05322],[36.68057,-97.05341],[36.68057,-97.05377],[36.68057,-97.05404]]],["primary","North 14th Street",[[36.73128,-97.06718],[36.73139,-97.06718],[36.73152,-97.06718],[36.73173,-97.06718],[36.73184,-97.06724]]],["primary","North 14th Street",[[36.73184,-97.06724],[36.73204,-97.06725],[36.73211,-97.06725],[36.73232,-97.06725],[36.73235,-97.06725],[36.73288,-97.06726],[36.73301,-97.06726],[36.73314,-97.06726],[36.7336,-97.06727],[36.73415,-97.06726],[36.73443,-97.06726],[36.73471,-97.06726],[36.73486,-97.06725],[36.73499,-97.06726],[36.7352,-97.06726],[36.73577,-97.06726],[36.7361,-97.06726],[36.7363,-97.06726],[36.73652,-97.06726],[36.73663,-97.06726],[36.73672,-97.06726],[36.7369,-97.06726],[36.73716,-97.06726],[36.73727,-97.06726],[36.73747,-97.06726],[36.73757,-97.06726]]],["primary","North 14th Street",[[36.7381,-97.06733],[36.73787,-97.06733],[36.73757,-97.06726]]],["primary","North 14th Street",[[36.73784,-97.0672],[36.7381,-97.0672]]],["primary","North 14th Street",[[36.73922,-97.06733],[36.73897,-97.06733]]],["primary","North 14th Street",[[36.73897,-97.0672],[36.73913,-97.0672],[36.73921,-97.0672],[36.73934,-97.06723],[36.73953,-97.06726]]],["secondary","East Prospect Avenue",[[36.73847,-97.06733],[36.73847,-97.06719]]],["secondary","East Prospect Avenue",[[36.73854,-97.06911],[36.73849,-97.06868],[36.73848,-97.06833]]],["primary","North 14th Street",[[36.74057,-97.06727],[36.74145,-97.06723]]],["primary","North 14th Street",[[36.73847,-97.06719],[36.7386,-97.06719]]],["secondary","East Prospect Avenue",[[36.7386,-97.06719],[36.7386,-97.06733]]],["secondary","East Prospect Avenue",[[36.73853,-97.06567],[36.73857,-97.06614],[36.73859,-97.06645]]],["primary","North 14th Street",[[36.7386,-97.06733],[36.73847,-97.06733]]],["primary","North 14th Street",[[36.73953,-97.06726],[36.7394,-97.06729],[36.73922,-97.06733]]],["secondary","East Prospect Avenue",[[36.73847,-97.06719],[36.73847,-97.06709],[36.73847,-97.06644],[36.73853,-97.06567]]],["primary","North 14th Street",[[36.73847,-97.06733],[36.73839,-97.06733],[36.7381,-97.06733]]],["secondary","East Prospect Avenue",[[36.7386,-97.06733],[36.7386,-97.06745],[36.7386,-97.06786],[36.7386,-97.06809],[36.7386,-97.06868],[36.73854,-97.06911]]],["primary","North 14th Street",[[36.7381,-97.0672],[36.73836,-97.06719],[36.73839,-97.06719],[36.73847,-97.06719]]],["primary","North 14th Street",[[36.74036,-97.06727],[36.74057,-97.06727]]],["secondary","East Prospect Avenue",[[36.73848,-97.06833],[36.73848,-97.0681],[36.73848,-97.06748],[36.73848,-97.06745],[36.73847,-97.06733]]],["primary","",[[36.68057,-97.07026],[36.6807,-97.07025],[36.68098,-97.07024]]],["trunk","East Harding Road",[[36.68054,-97.06966],[36.68056,-97.07016],[36.68057,-97.07026]]],["primary","",[[36.6801,-97.07026],[36.68046,-97.07026],[36.68057,-97.07026]]],["tertiary","West South Avenue",[[36.69525,-97.08568],[36.69525,-97.08631]]],["tertiary","West South Avenue",[[36.69525,-97.08631],[36.69526,-97.08683]]],["tertiary","South Pine Street",[[36.69552,-97.08703],[36.69545,-97.08707],[36.69539,-97.08709],[36.69533,-97.08709],[36.69526,-97.08703]]],["tertiary","South Pine Street",[[36.69606,-97.08676],[36.69599,-97.08679],[36.69587,-97.08681],[36.69575,-97.08685],[36.6956,-97.08695],[36.69552,-97.08703]]],["tertiary","South Pine Street",[[36.69526,-97.08703],[36.69534,-97.08699],[36.69541,-97.08699],[36.69546,-97.08696],[36.69556,-97.08688],[36.69568,-97.08678],[36.69581,-97.08674],[36.69598,-97.08673],[36.69606,-97.08676]]],["tertiary","East South Avenue",[[36.69521,-97.08026],[36.69521,-97.08041],[36.69522,-97.08066]]],["tertiary","East South Avenue",[[36.69522,-97.08066],[36.69522,-97.08093],[36.69522,-97.08158]]],["tertiary","East South Avenue",[[36.69522,-97.07986],[36.69522,-97.08011],[36.69521,-97.08026]]],["secondary","East Prospect Avenue",[[36.73846,-97.05428],[36.73846,-97.05474]]],["secondary","North 1st Street",[[36.70369,-97.08381],[36.70381,-97.0838],[36.70384,-97.0838],[36.70424,-97.08378],[36.70476,-97.08376],[36.70486,-97.08375]]],["secondary","West Highland Avenue",[[36.70975,-97.08837],[36.70975,-97.089]]],["primary","North 14th Street",[[36.73128,-97.0673],[36.73118,-97.0673],[36.73091,-97.0673],[36.73079,-97.06724]]],["primary","North 14th Street",[[36.73079,-97.06724],[36.73091,-97.06718],[36.73118,-97.06718],[36.73128,-97.06718]]],["primary","North 14th Street",[[36.73184,-97.06724],[36.73173,-97.06728],[36.73139,-97.06729],[36.73128,-97.0673]]],["tertiary","West South Avenue",[[36.69526,-97.10267],[36.69525,-97.10285],[36.69525,-97.1033]]],["tertiary","West South Avenue",[[36.69531,-97.09131],[36.69531,-97.09195]]],["tertiary","West South Avenue",[[36.69529,-97.08935],[36.69531,-97.09065],[36.69531,-97.09131]]],["tertiary","West South Avenue",[[36.69529,-97.08884],[36.69529,-97.08935]]],["tertiary","West South Avenue",[[36.69517,-97.08935],[36.69518,-97.08883]]],["tertiary","West South Avenue",[[36.6953,-97.08827],[36.69529,-97.08884]]],["tertiary","West South Avenue",[[36.69522,-97.0872],[36.69526,-97.08703]]],["tertiary","West South Avenue",[[36.69531,-97.08745],[36.6953,-97.08827]]],["tertiary","West South Avenue",[[36.69526,-97.08703],[36.6953,-97.08717],[36.69531,-97.08745]]],["tertiary","West South Avenue",[[36.69518,-97.08883],[36.69518,-97.08828]]],["tertiary","West South Avenue",[[36.69518,-97.08828],[36.6952,-97.08752],[36.69522,-97.0872]]],["tertiary","West South Avenue",[[36.69526,-97.08683],[36.69526,-97.08703]]],["tertiary","East South Avenue",[[36.6952,-97.0764],[36.6952,-97.07676]]],["tertiary","East South Avenue",[[36.6952,-97.076],[36.6952,-97.0764]]],["tertiary","East South Avenue",[[36.6952,-97.07676],[36.69521,-97.07703],[36.69522,-97.07767],[36.69521,-97.07832],[36.69521,-97.07894],[36.69522,-97.07962],[36.69522,-97.07986]]],["tertiary","East South Avenue",[[36.69514,-97.06748],[36.69515,-97.06801]]],["tertiary","East South Avenue",[[36.69514,-97.06711],[36.69514,-97.06748]]],["tertiary","East South Avenue",[[36.69513,-97.06637],[36.69514,-97.06711]]],["tertiary","South Avenue",[[36.69575,-97.05185],[36.69548,-97.05228]]],["tertiary","Kelley Avenue",[[36.69525,-97.05138],[36.69575,-97.05185]]],["tertiary","South Avenue",[[36.69603,-97.05138],[36.69575,-97.05185]]],["tertiary","South Avenue",[[36.6978,-97.04944],[36.69763,-97.04948],[36.69748,-97.04954],[36.69734,-97.0496],[36.69719,-97.0497],[36.6971,-97.04977],[36.69699,-97.04989],[36.6969,-97.04999],[36.6968,-97.05013],[36.69603,-97.05138]]],["secondary","South Waverly Street",[[36.69525,-97.1033],[36.6956,-97.10329],[36.69593,-97.10329]]]];
+
+/* STORE_MAP: offline roads, exact coordinate pins, independent visibility, and Maps links. */
+const geo=(lat,lng)=>[(lng+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2];
+const towns=[['Ponca City',36.706,-97.088],['Blackwell',36.804,-97.282],['Stillwater',36.103,-97.071],['Perry',36.29,-97.286],['Enid',36.395,-97.877],['Edmond',35.652,-97.478],['Guthrie',35.879,-97.428]];
+let localMap=false, selectedPin='';
+const svg=(tag,attrs)=>{const item=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))item.setAttribute(k,v);return item;};
+const visibleMap=()=>everything().filter(b=>!hiddenMap.has(b.id));
+const vector=b=>geo(b.lat,b.lng);
+function renderPinDetail(focus){
+ const b=visibleMap().find(b=>b.id===selectedPin);
+ detail($('pin-detail'),b,'Tap a pin or use the location checklist below.');
+ for(const p of $('map-pins').children)p.setAttribute('aria-pressed',String(p.dataset.branch===selectedPin));
+ if(focus)$('pin-detail').scrollIntoView({block:'nearest'});
+}
+function showPin(k){selectedPin=k;renderPinDetail(true);}
+function renderMap(){
+ if(!$('map-dialog').open)return;
+ const view=$('map-view'), layer=$('base-map'), pins=$('map-pins'), w=view.clientWidth,h=view.clientHeight;
+ if(!w||!h)return;
+ const points=visibleMap().filter(hasCoords), ponca=b=>Math.abs(b.lat-36.728)<.065&&Math.abs(b.lng+97.084)<.14;
+ const set=localMap?points.filter(ponca):points;
+ layer.setAttribute('viewBox','0 0 '+w+' '+h);layer.replaceChildren();pins.replaceChildren();
+ const unmatched=visibleMap().length-points.length;
+ const suffix=unmatched?' · '+unmatched+' without coordinates':'';
+ $('map-count').textContent=localMap?set.length+' in Ponca City view of '+points.length+' visible'+suffix:points.length+' visible '+(points.length===1?'pin':'pins')+suffix;
+ if(!set.length){renderPinDetail(false);return;}
+ const values=set.map(vector), xs=values.map(a=>a[0]),ys=values.map(a=>a[1]);
+ const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+ const scale=Math.min(256*2**14, (w-110)/Math.max(right-left,1e-7), (h-95)/Math.max(bottom-top,1e-7));
+ const cx=(left+right)/2, cy=(top+bottom)/2, project=([x,y])=>[w/2+(x-cx)*scale,h/2+(y-cy)*scale];
+ // The bundled map covers major streets around Ponca City and Blackwell. Elsewhere the offline view is a regional locator.
+ for(const [kind,name,line] of OFFLINE_ROADS){
+  const a=line.map(v=>project(geo(...v)));
+  if(!a.some(([x,y])=>x>-80&&x<w+80&&y>-80&&y<h+80))continue;
+  if(scale<400000&&!['motorway','trunk','primary'].includes(kind))continue;
+  const poly=svg('polyline',{points:a.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' '),class:['motorway','trunk','primary'].includes(kind)?'major':''});layer.append(poly);
+ }
+ for(const [label,lat,lng] of towns){
+  const [x,y]=project(geo(lat,lng));if(x<20||x>w-20||y<18||y>h-12)continue;
+  const t=svg('text',{x,y,'text-anchor':'middle'});t.textContent=label;layer.append(t);
+ }
+ const placed=[], offsets=[[0,0]];
+ for(const radius of [35,66,95,125,155,195]){
+  const amount=radius<60?8:16;for(let i=0;i<amount;i++){const r=i*Math.PI*2/amount;offsets.push([Math.sin(r)*radius,Math.cos(r)*radius]);}
+ }
+ for(const b of set){
+  const [x,y]=project(vector(b));let px=x,py=y;
+  const slot=offsets.find(([dx,dy])=>x+dx>16&&x+dx<w-16&&y+dy>16&&y+dy<h-16&&placed.every(([a,c])=>Math.hypot(a-x-dx,c-y-dy)>32));
+  if(slot){px=x+slot[0];py=y+slot[1];}
+  if(px!==x||py!==y){
+   layer.append(svg('line',{x1:x,y1:y,x2:px,y2:py,class:'stem'}));
+   layer.append(svg('circle',{cx:x,cy:y,r:2,fill:'currentColor'}));
+  }
+  placed.push([px,py]);const pin=button(marks[group(b)]||b.name.slice(0,2).toUpperCase(),()=>showPin(b.id));
+  pin.style.left=px+'px';pin.style.top=py+'px';pin.dataset.branch=b.id;pin.setAttribute('aria-label',b.name+' · '+b.address);pin.title=b.name+' · '+b.address;pins.append(pin);
+ }
+ renderPinDetail(false);
+}
+function buildMapFilters(){
+ const filters=$('map-branches');filters.replaceChildren();
+ for(const b of everything()){
+  const row=node('label'), check=node('input'), word=node('span',b.name+' · '+b.address+(!hasCoords(b)?' (no pin)':''));
+  check.type='checkbox';check.checked=!hiddenMap.has(b.id);check.dataset.mapBranch=b.id;
+  check.onchange=()=>{check.checked?hiddenMap.delete(b.id):hiddenMap.add(b.id);if(hiddenMap.has(selectedPin))selectedPin='';save();renderMap();};
+  row.append(check,word);filters.append(row);
+ }
+}
+function openMap(){
+ localMap=false;selectedPin='';$('map-filters').open=false;
+ buildMapFilters();$('map-dialog').showModal();renderMap();
+}
+$('map-all').onclick=()=>{hiddenMap.clear();save();buildMapFilters();renderMap();};
+$('map-none').onclick=()=>{hiddenMap=new Set(everything().map(b=>b.id));selectedPin='';save();buildMapFilters();renderMap();};
+$('local-map').onclick=()=>{localMap=true;renderMap();};
+$('fit-map').onclick=()=>{localMap=false;renderMap();};
+new ResizeObserver(renderMap).observe($('map-view'));
+
+/* EVENTS */
+$('sort').onchange=$('shipping').onchange=()=>{save();render();};
+$('add').onclick=()=>{if(example)toggleExample();editor();};$('stores-open').onclick=locations;
+$('location-store').onchange=fillBranches;
+$('location-branch').onchange=()=>{const b=branch($('location-branch').value);if(b){changeBranch(b);fillBranches();}};
+$('open-from-locations').onclick=()=>{$('locations').close();openMap();};
+$('open-from-map').onclick=()=>{$('map-dialog').close();locations();};
+$('map-open').onclick=openMap;
+let pinEdit='';
+function branchForm(b){
+ pinEdit=b?.id||'';$('new-branch-form').reset();
+ for(const input of ['new-chain','new-address'])$(input).readOnly=!!b;
+ $('branch-error').hidden=true;$('location-picker').hidden=true;$('new-branch-form').hidden=false;
+ $('new-chain').value=selected($('location-store').value)?.name||'';
+ $('known-stores').replaceChildren(...Object.values(chains).map(x=>new Option(x)));
+ if(b){$('new-chain').value=b.name;$('new-address').value=b.address;$('new-coordinates').value=hasCoords(b)?b.lat+', '+b.lng:'';$('new-coordinates').focus();}else{$('new-chain').focus();$('new-chain').select();}
+}
+$('new-branch').onclick=()=>branchForm();
+$('update-pin').onclick=()=>branchForm(branch($('location-branch').value));
+$('cancel-branch').onclick=()=>{$('new-branch-form').hidden=true;$('location-picker').hidden=false;$('new-branch').focus();};
+$('new-branch-form').onsubmit=e=>{
+ e.preventDefault();const name=$('new-chain').value.trim(),address=$('new-address').value.trim(),coordsText=$('new-coordinates').value.trim();
+ const message=s=>{$('branch-error').textContent=s;$('branch-error').hidden=!s;};
+ if(!name||!address)return message('Enter a store name and address.');
+ let coords={};
+ if(coordsText){
+  const m=coordsText.match(/^([+-]?\d+(?:\.\d+)?)\s*[, ]\s*([+-]?\d+(?:\.\d+)?)$/);
+  if(!m||!hasCoords({lat:+m[1],lng:+m[2]}))return message('Enter valid latitude and longitude, separated by a comma.');
+  coords={lat:+m[1],lng:+m[2]};
+ }
+ const k=chainKey(name), same=everything().find(b=>group(b)===k&&groupKey(b.address)===groupKey(address));
+ if(pinEdit&&Object.hasOwn(custom,pinEdit)){const v=custom[pinEdit];delete v.lat;delete v.lng;Object.assign(v,coords);save();}
+ else if(!same&&Object.keys(custom).length>=100)return message('You’ve reached the limit of 100 added locations.');
+ else if(!same){
+  const key='extra:'+id(), prev=selected(k), wasOn=prev&&on.delete(prev.id);
+  custom[key]={id:key,chain:Object.hasOwn(chains,k)?k:'extra',name:chains[k]||name,address,...coords};prefs[k]=key;
+  if(!prev||wasOn)on.add(key);save();renderStores();render();
+ }else changeBranch(same);
+ e.target.reset();e.target.hidden=true;$('location-picker').hidden=false;fillLocations(k);$('new-branch').focus();
+};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>$(b.dataset.close).close();
+$('edit-name').oninput=e=>{e.target.dataset.pristine='';};
+$('edit-link').onchange=()=>{
+ const p=exactProduct($('edit-link').value);if(!p)return;
+ if(!$('edit-name').value||$('edit-name').dataset.pristine==='1'){$('edit-name').value=p.title.replace(/,\s*20 oz$/,'');$('edit-name').dataset.pristine='';}
+ if(!$('edit-size').value){$('edit-size').value=p.amount;$('edit-unit').value=p.unit;}
+ if(!draft.photo&&!$('edit-image').value){$('edit-image').value=p.image;setPhoto(p.image);}
+};
+$('edit-image').oninput=e=>{photoJob++;$('price-save').disabled=false;$('edit-file').value='';setPhoto(url(e.target.value.trim()));formError('');};
+$('photo-clear').onclick=()=>{photoJob++;$('price-save').disabled=false;$('edit-file').value='';$('edit-image').value='';setPhoto('');formError('');};
+$('edit-file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const ticket=++photoJob;$('price-save').disabled=true;formError('');
+ try{const image=await resizePhoto(file);if(ticket!==photoJob)return;$('edit-image').value='';setPhoto(image);}
+ catch{if(ticket===photoJob){formError('Couldn’t read this photo. Try a JPG or PNG under 18 MB.');e.target.value='';}}
+ finally{if(ticket===photoJob)$('price-save').disabled=false;}
+};
+$('editor').addEventListener('close',()=>{photoJob++;draft=null;});
+$('edit-image').addEventListener('invalid',()=>{$('entry-details').open=true;});
+$('price-form').onsubmit=e=>{
+ e.preventDefault();if(!draft||$('price-save').disabled)return;
+ const value=k=>$('edit-'+k).value.trim(), src=url(value('link')), img=url(value('image'));
+ if(!value('name'))return formError('Enter a product name.');
+ if(value('image')&&!img){$('entry-details').open=true;return formError('Use an HTTPS link for the photo.');}
+ if(value('link')&&!src)return formError('Use an HTTPS link for the product page.');
+ const price=$('edit-price').valueAsNumber, size=$('edit-size').valueAsNumber, unit=value('unit');
+ if(unit==='count'&&Number.isFinite(size)&&!Number.isInteger(size))return formError('Count must be a whole number.');
+ const old=draft.existing, saved=normalize({id:old?.id||id(),store:value('store'),name:value('name'),category:value('category'),tags:value('tags').split(','),price,size,unit,link:src,image:img||draft.photo,shipping:$('edit-shipping').checked,checked:new Date().toISOString()},branch);
+ if(!saved)return formError('Check the product name and store.');
+ if(!old&&rows.length>=1000)return formError('You’ve reached 1,000 entries. Delete an old price to add another.');
+ rows=old?rows.map(r=>r.id===old.id?saved:r):[...rows,saved];
+ if(!activeStores().some(b=>b.id===saved.store)){render();save(); status('Saved. In Locations, choose this branch to compare it.'); $('editor').close();return;}
+ save();render();
+ if(saved.shipping&&!$('shipping').checked)status('Saved. Turn on shipping in More options to show it.');
+ else if(!on.has(saved.store))status('Saved. Select this store to see the card.');
+ $('editor').close();
+};
+$('delete').onclick=()=>{const old=draft?.existing;if(old&&confirm('Delete this saved price?')){rows=rows.filter(r=>r.id!==old.id);save();render();$('editor').close();}};
+let beforeExample;
+function toggleExample(){
+ if(example){
+  $('query').value=beforeExample.query;pricesPane.setCategory(beforeExample.category);$('sort').value=beforeExample.sort;$('shipping').checked=beforeExample.shipping;prefs=beforeExample.prefs;on=beforeExample.on;example=false;status('');
+ }else{
+  beforeExample={query:$('query').value,category:pricesPane.getCategory(),prefs,on,sort:$('sort').value,shipping:$('shipping').checked};example=true;
+  prefs={...defaults};on=new Set(initialOn);pricesPane.setCategory('');$('query').value='Bread';status('Example only. Your saved prices are unchanged.');
+ }
+ $('example').textContent=example?'Return to saved prices':'View bread example';$('stores-open').disabled=example;$('map-open').disabled=example;renderStores();render();
+}
+$('example').onclick=()=>{toggleExample();$('results-title').scrollIntoView({block:'nearest'});};
+$('backup').onclick=()=>{if(example)toggleExample();download();};
+$('import').onclick=()=>$('import-file').click();
+$('import-file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{
+  if(f.size>15_000_000)throw Error('Choose a backup under 15 MB.');
+  const d=decode(JSON.parse(await f.text()));
+  if((rows.length||Object.keys(custom).length)&&!confirm('Replace your saved prices and locations with this backup?'))return;
+  if(example)toggleExample();restore(d);save();renderStores();render();
+  if(d.skipped)status(d.skipped+' older entries skipped: no exact branch in backup.');
+ }catch(err){status(err instanceof SyntaxError?'Couldn’t read that JSON file.':err.message);}
+};
+/* THEME */
+const darkSystem=matchMedia('(prefers-color-scheme: dark)');
+try{themeMode=localStorage.getItem('scout-deal-theme');}catch{}
+function theme(){
+ const dark=themeMode==='dark'||themeMode!=='light'&&darkSystem.matches;
+ document.documentElement.dataset.theme=dark?'dark':'light';$('theme').textContent=dark?'Light mode':'Dark mode';$('theme').setAttribute('aria-pressed',String(dark));
+}
+darkSystem.addEventListener('change',theme);
+$('theme').onclick=()=>{themeMode=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('scout-deal-theme',themeMode);}catch{}theme();};
+theme();
+
+try{const value=localStorage.getItem(KEY);if(value){restore(decode(JSON.parse(value)));}}catch{status('Saved data couldn’t be read. Try importing a backup.');}
+renderStores();render();
+</script>
+</body>
+</html>
