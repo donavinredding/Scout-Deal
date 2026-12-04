@@ -106,6 +106,11 @@ main{max-width:72rem}
 .lookup-notes{display:grid;gap:.3rem}
 .lookup-notes a{display:inline-flex;align-items:center;min-height:40px;font-size:.875rem;font-weight:650}
 @media(width < 380px){.lookup-bar{grid-template-columns:1fr}.lookup-bar #online-action a,.lookup-bar #online-action button{width:100%}}
+/* PHOTO_PREVIEW */
+.photo-toggle{display:flex;align-items:center;gap:.5rem}
+.photo-toggle input{width:1.1rem;height:1.1rem;margin:0;flex:none}
+#photo-preview{display:block;width:100%;max-width:180px;height:130px;object-fit:contain;border:1px solid #aab4c6;border-radius:8px;background:#adb9ca}
+#photo-text{margin:.3rem 0}
 </style>
 </head>
 <body>
@@ -198,7 +203,12 @@ main{max-width:72rem}
 <div class="entry-extras">
 <label for="edit-file">Upload photo</label><input type="file" id="edit-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
 <label for="edit-image">Or paste a photo URL<input type="url" id="edit-image" maxlength="2048" placeholder="https://…"></label>
-<div class="actions" id="photo-state" hidden><span id="photo-text" class="help"></span><button type="button" id="photo-clear">Remove photo</button></div>
+<label class="photo-toggle"><input type="checkbox" id="photo-remove-bg" checked> Remove white background</label>
+<div id="photo-state" hidden>
+  <img id="photo-preview" alt="Photo preview" referrerpolicy="no-referrer">
+  <p id="photo-text" class="help" role="status"></p>
+  <div class="actions"><button type="button" id="photo-clean-existing" hidden>Try on saved photo</button><button type="button" id="photo-clear">Remove photo</button></div>
+</div>
 <label>Category<select id="edit-category"></select></label>
 <label>Tags <span class="help">Separate with commas</span><input id="edit-tags" maxlength="200" placeholder="bakery, sandwich"></label>
 <label class="checkline"><input id="edit-shipping" type="checkbox"> Shipping only</label>
@@ -635,21 +645,103 @@ function exactProduct(raw){
  if(!u.port&&['walmart.com','www.walmart.com'].includes(u.hostname)&&/^\/ip\/(?:[^/]+\/)?10315752\/?$/.test(u.pathname))return EXACT_PRODUCTS['walmart:10315752'];
  return null;
 }
-function setPhoto(v){if(!draft)return;draft.photo=v;$('photo-state').hidden=!v;$('photo-text').textContent=v.startsWith('data:')?'Uploaded photo ready':'Photo link ready';}
-function formError(s){$('edit-error').textContent=s;$('edit-error').hidden=!s;}
-async function resizePhoto(file){
- if(!file||file.size>18_000_000)throw Error('Choose a photo under 18 MB.');
- const src=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=src;await img.decode();
-  const scale=Math.min(1,450/Math.max(img.naturalWidth,img.naturalHeight)), c=node('canvas');
-  c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
-  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
-  const result=c.toDataURL('image/jpeg',.78);if(!safeImage(result))throw Error('This photo couldn’t be saved.');return result;
- }finally{URL.revokeObjectURL(src);}
+/* PHOTO_CLEANUP: remove only near-white pixels connected to the image border. */
+const photoLimit=195000;
+let photoTimer;
+function setPhoto(v,m=''){
+ if(!draft)return;
+ draft.photo=v;
+ $('photo-state').hidden=!v;
+ const preview=$('photo-preview');
+ if(v)preview.src=v;else preview.removeAttribute('src');
+ $('photo-text').textContent=m||(v?'Original photo preview':'');
 }
+function clearPhotoJob(){
+ clearTimeout(photoTimer);
+ photoJob++;
+ $('price-save').disabled=false;
+ $('photo-remove-bg').disabled=false;
+}
+function photoImage(src,remote=false){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  if(remote){img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';}
+  const clear=()=>{clearTimeout(timer);img.onload=img.onerror=null;};
+  const fail=()=>{clear();img.removeAttribute('src');reject(Error('Photo unavailable'));};
+  const timer=setTimeout(fail,4000);
+  img.onload=()=>{clear();resolve(img);};
+  img.onerror=fail;
+  img.src=src;
+ });
+}
+function photoCanvas(img){
+ const scale=Math.min(1,450/Math.max(img.naturalWidth,img.naturalHeight)),c=node('canvas');
+ c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+ c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
+ return c;
+}
+function photoData(c){
+ for(const [type,quality] of [['image/webp',.82],['image/webp',.63],['image/png',1]]){
+  const v=c.toDataURL(type,quality);
+  if(v.length<=photoLimit&&/^data:image\/(webp|png);base64,/.test(v)&&safeImage(v))return v;
+ }
+ return '';
+}
+function removeEdgeWhite(c){
+ const w=c.width,h=c.height,n=w*h,ctx=c.getContext('2d'),frame=ctx.getImageData(0,0,w,h),a=frame.data;
+ const seen=new Uint8Array(n),q=new Uint32Array(n);
+ let first=0,last=0,removed=0;
+ const add=k=>{
+  if(seen[k])return;
+  seen[k]=1;
+  const i=k*4,r=a[i],g=a[i+1],b=a[i+2],lo=Math.min(r,g,b),hi=Math.max(r,g,b);
+  if(a[i+3]<=12||(lo>=245&&hi-lo<=10))q[last++]=k;
+ };
+ for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}
+ for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}
+ while(first<last){
+  const k=q[first++],x=k%w,i=k*4,lo=Math.min(a[i],a[i+1],a[i+2]);
+  if(a[i+3]>12){a[i+3]=Math.round(a[i+3]*Math.max(0,(251-lo)/7));removed++;}
+  if(x>0)add(k-1);if(x+1<w)add(k+1);if(k>=w)add(k-w);if(k<n-w)add(k+w);
+ }
+ if(removed<Math.max(3,n*.01)||removed>n*.9)return '';
+ ctx.putImageData(frame,0,0);
+ return photoData(c);
+}
+function showChosenPhoto(delay=0){
+ if(!draft)return;
+ clearPhotoJob();
+ const d=draft, original=d.original, ticket=photoJob;
+ $('photo-clean-existing').hidden=!d.isSaved||!original;
+ if(!original){setPhoto('');return;}
+ if(!$('photo-remove-bg').checked||(!d.changed&&!d.trySaved)){setPhoto(original);return;}
+ if(d.cut){setPhoto(d.cut,'Background removed. Uncheck to see the original.');return;}
+ $('price-save').disabled=true;
+ setPhoto(original,'Checking for a white background…');
+ photoTimer=setTimeout(async()=>{
+  try{
+   const remote=original.startsWith('https:');
+   const c=photoCanvas(await photoImage(original,remote));
+   if(ticket!==photoJob||draft!==d)return;
+   d.cut=removeEdgeWhite(c);
+   if(d.cut)setPhoto(d.cut,'Background removed. Uncheck to see the original.');
+   else setPhoto(original,'No clear white background removed. Keeping the original.');
+  }catch{
+   if(ticket!==photoJob||draft!==d)return;
+   setPhoto(original,original.startsWith('https:')?'This link can’t be edited here. Keeping it as is. Download and upload the photo to try again.':'Couldn’t remove the background. Keeping the original.');
+  }finally{
+   if(ticket===photoJob&&draft===d)$('price-save').disabled=false;
+  }
+ },delay);
+}
+function setLinkedPhoto(src,delay=0){
+ if(!draft)return;
+ Object.assign(draft,{original:src,cut:'',changed:true,isSaved:false,trySaved:false});
+ showChosenPhoto(delay);
+}
+function formError(s){$('edit-error').textContent=s;$('edit-error').hidden=!s;}
 function editor(r){
- photoJob++;draft={existing:r||null,photo:''};$('entry-details').open=false;$('price-save').disabled=false;$('price-form').reset();formError('');
+ clearPhotoJob();draft={existing:r||null,photo:'',original:r?.image||'',cut:'',changed:false,isSaved:!!r?.image,trySaved:false};$('entry-details').open=false;$('price-form').reset();formError('');
  const stores=activeStores(), picked=stores.find(b=>on.has(b.id))||stores[0];
  options($('edit-store'),everything(),r?.store||picked.id);
  $('editor-title').textContent=r?'Edit saved price':'Add a price';
@@ -657,7 +749,7 @@ function editor(r){
  $('edit-name').value=r?.name||$('query').value.trim();$('edit-tags').value=(r?.tags||[]).join(', ');$('edit-name').dataset.pristine=r?'':'1';
  $('edit-price').value=r?.price??'';$('edit-size').value=r?.size??'';$('edit-unit').value=r?.unit||'oz';
  $('edit-link').value=r?.link||'';$('edit-image').value=r?.image?.startsWith('https:')?r.image:'';
- setPhoto(r?.image||'');$('edit-shipping').checked=r?.shipping||false;$('delete').hidden=!r;$('editor').showModal();
+ showChosenPhoto();$('edit-shipping').checked=r?.shipping||false;$('delete').hidden=!r;$('editor').showModal();
  if(r)$('edit-price').focus();
 }
 
@@ -786,18 +878,38 @@ $('edit-link').onchange=()=>{
  const p=exactProduct($('edit-link').value);if(!p)return;
  if(!$('edit-name').value||$('edit-name').dataset.pristine==='1'){$('edit-name').value=p.title.replace(/,\s*20 oz$/,'');$('edit-name').dataset.pristine='';}
  if(!$('edit-size').value){$('edit-size').value=p.amount;$('edit-unit').value=p.unit;}
- if(!draft.photo&&!$('edit-image').value){$('edit-image').value=p.image;setPhoto(p.image);}
+ if(!draft.photo&&!$('edit-image').value){$('edit-image').value=p.image;setLinkedPhoto(p.image);}
 };
-$('edit-image').oninput=e=>{photoJob++;$('price-save').disabled=false;$('edit-file').value='';setPhoto(url(e.target.value.trim()));formError('');};
-$('photo-clear').onclick=()=>{photoJob++;$('price-save').disabled=false;$('edit-file').value='';$('edit-image').value='';setPhoto('');formError('');};
+$('edit-image').oninput=e=>{if(!draft)return;$('edit-file').value='';setLinkedPhoto(url(e.target.value.trim()),350);formError('');};
+$('photo-remove-bg').onchange=()=>{if(!draft)return;if(draft.isSaved)draft.trySaved=true;showChosenPhoto();};
+$('photo-clean-existing').onclick=()=>{if(!draft)return;draft.trySaved=true;$('photo-remove-bg').checked=true;showChosenPhoto();};
+$('photo-clear').onclick=()=>{if(!draft)return;$('edit-file').value='';$('edit-image').value='';setLinkedPhoto('');formError('');};
 $('edit-file').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
- const ticket=++photoJob;$('price-save').disabled=true;formError('');
- try{const image=await resizePhoto(file);if(ticket!==photoJob)return;$('edit-image').value='';setPhoto(image);}
- catch{if(ticket===photoJob){formError('Couldn’t read this photo. Try a JPG or PNG under 18 MB.');e.target.value='';}}
- finally{if(ticket===photoJob)$('price-save').disabled=false;}
+ const file=e.target.files[0],d=draft;if(!file||!d)return;
+ clearPhotoJob();const ticket=photoJob;
+ $('price-save').disabled=true;$('photo-remove-bg').disabled=true;formError('');
+ let src;
+ try{
+  if(file.size>18_000_000)throw Error('Photo too large');
+  src=URL.createObjectURL(file);
+  const c=photoCanvas(await photoImage(src));
+  if(ticket!==photoJob||draft!==d)return;
+  const original=photoData(c);
+  if(!original)throw Error('Photo too large after compression');
+  const cut=$('photo-remove-bg').checked?removeEdgeWhite(c):'';
+  $('edit-image').value='';
+  Object.assign(d,{original,cut,changed:true,isSaved:false,trySaved:false});
+  clearPhotoJob();
+  $('photo-clean-existing').hidden=true;
+  setPhoto(cut||original,cut?'Background removed. Uncheck to see the original.':$('photo-remove-bg').checked?'No clear white background removed. Keeping the original.':'Original photo preview');
+ }catch{
+  if(ticket===photoJob&&draft===d){e.target.value='';formError('Couldn’t read this photo. Try a JPG or PNG under 18 MB.');}
+ }finally{
+  if(src)URL.revokeObjectURL(src);
+  if(ticket===photoJob&&draft===d)clearPhotoJob();
+ }
 };
-$('editor').addEventListener('close',()=>{photoJob++;draft=null;});
+$('editor').addEventListener('close',()=>{clearPhotoJob();draft=null;});
 $('edit-image').addEventListener('invalid',()=>{$('entry-details').open=true;});
 $('price-form').onsubmit=e=>{
  e.preventDefault();if(!draft||$('price-save').disabled)return;
@@ -807,7 +919,7 @@ $('price-form').onsubmit=e=>{
  if(value('link')&&!src)return formError('Use an HTTPS link for the product page.');
  const price=$('edit-price').valueAsNumber, size=$('edit-size').valueAsNumber, unit=value('unit');
  if(unit==='count'&&Number.isFinite(size)&&!Number.isInteger(size))return formError('Count must be a whole number.');
- const old=draft.existing, saved=normalize({id:old?.id||id(),store:value('store'),name:value('name'),category:value('category'),tags:value('tags').split(','),price,size,unit,link:src,image:img||draft.photo,shipping:$('edit-shipping').checked,checked:new Date().toISOString()},branch);
+ const old=draft.existing, saved=normalize({id:old?.id||id(),store:value('store'),name:value('name'),category:value('category'),tags:value('tags').split(','),price,size,unit,link:src,image:draft.photo||img,shipping:$('edit-shipping').checked,checked:new Date().toISOString()},branch);
  if(!saved)return formError('Check the product name and store.');
  if(!old&&rows.length>=1000)return formError('You’ve reached 1,000 entries. Delete an old price to add another.');
  rows=old?rows.map(r=>r.id===old.id?saved:r):[...rows,saved];
