@@ -191,7 +191,7 @@ main{max-width:72rem}
 <div class="price-fields">
   <label>Price ($)<input id="edit-price" type="number" min="0" max="99999" step=".01" inputmode="decimal" placeholder="1.52"></label>
   <label>Size<input id="edit-size" type="number" min=".001" max="999999" step="any" inputmode="decimal" placeholder="20"></label>
-  <label>Size unit<select id="edit-unit"><option value="oz">oz</option><option value="lb">lb</option><option value="g">g</option><option value="kg">kg</option><option value="fl oz">fl oz</option><option value="ml">mL</option><option value="l">L</option><option value="count">count</option></select></label>
+  <label>Size unit<select id="edit-unit"><option value="oz">oz</option><option value="lb">lb</option><option value="g">g</option><option value="kg">kg</option><option value="fl oz">fl oz</option><option value="gal">gal (gallon)</option><option value="ml">mL</option><option value="l">L</option><option value="count">count</option></select></label>
 </div>
 <label>Product link <span class="help">Optional</span><input id="edit-link" type="url" maxlength="2048" placeholder="https://…"></label>
 <details class="settings" id="entry-details"><summary>Photo, category &amp; tags</summary>
@@ -275,7 +275,7 @@ const $=id=>document.getElementById(id), fmtMoney=new Intl.NumberFormat('en-US',
 const money=n=>fmtMoney.format(n);
 const text=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const tokens=q=>q.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
-const units={oz:['oz',1],lb:['oz',16],g:['oz',1/28.349523125],kg:['oz',1000/28.349523125],'fl oz':['fl oz',1],ml:['fl oz',1/29.5735295625],l:['fl oz',1000/29.5735295625],count:['item',1]};
+const units={oz:['oz',1],lb:['oz',16],g:['oz',1/28.349523125],kg:['oz',1000/28.349523125],'fl oz':['fl oz',1],gal:['fl oz',128],ml:['fl oz',1/29.5735295625],l:['fl oz',1000/29.5735295625],count:['item',1]};
 function url(value){try {const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=2048?u.href:'';}catch{return '';}}
 function safeImage(value){return typeof value==='string'&&value.length<=195000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:url(value);}
 const num=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max?v:null;
